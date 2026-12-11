@@ -4,6 +4,7 @@ import { AlertTriangle, ArrowLeft, Copy, PackageCheck, Plus, Printer, Save, Tras
 import { amazonAPI, errorMessage } from '../../api/client';
 import { Card, Field, fmt, inputClass } from '../ui';
 import { ErrorBox, EmptyState, Spinner, dateTime, day } from './amazonUi';
+import AsnPanel from './AmazonAsn';
 
 const STATUS_STYLES = {
   draft: 'bg-slate-100 text-slate-700',
@@ -14,10 +15,12 @@ const STATUS_STYLES = {
   cancelled: 'bg-slate-100 text-slate-400'
 };
 
+const STATUS_LABELS = { asn_submitted: 'ASN sent', asn_accepted: 'ASN accepted', asn_rejected: 'ASN rejected' };
+
 function ShipmentStatus({ status }) {
   return (
     <span className={`inline-block text-[10px] font-bold uppercase tracking-wide px-2 py-0.5 rounded-full whitespace-nowrap ${STATUS_STYLES[status] || 'bg-slate-100 text-slate-700'}`}>
-      {status?.replace('_', ' ')}
+      {STATUS_LABELS[status] || status}
     </span>
   );
 }
@@ -175,10 +178,11 @@ function ShipmentBuilder({ id, canEdit, isAdmin, showToast, onBack, onOpenSettin
             <button onClick={printLabels} disabled={printing} className="flex items-center gap-1 px-3 py-2 text-xs font-bold bg-slate-900 text-white rounded-lg disabled:opacity-60"><Printer size={14} /> {printing ? 'Loading labels…' : 'Print carton labels'}</button>
           )}
           {canEdit && <>
-            {s.status === 'ready' && (
+            {/* Once an ASN went to Amazon the stock stays shipped: the backend refuses draft and cancel. */}
+            {s.status === 'ready' && !s.asn_transaction_id && (
               <button onClick={() => confirmMove('draft')} disabled={move.isPending} className="flex items-center gap-1 px-3 py-2 text-xs font-bold bg-white border rounded-lg disabled:opacity-60"><Undo2 size={14} /> Back to draft</button>
             )}
-            {['draft', 'ready'].includes(s.status) && (
+            {['draft', 'ready'].includes(s.status) && !s.asn_transaction_id && (
               <button onClick={() => confirmMove('cancel')} disabled={move.isPending} className="flex items-center gap-1 px-3 py-2 text-xs font-bold text-rose-700 bg-white border border-rose-200 rounded-lg disabled:opacity-60"><XCircle size={14} /> Cancel shipment</button>
             )}
           </>}
@@ -191,6 +195,10 @@ function ShipmentBuilder({ id, canEdit, isAdmin, showToast, onBack, onOpenSettin
           Carton labels need your GS1 company prefix.
           {isAdmin ? <button onClick={onOpenSettings} className="font-bold underline">Open Amazon Settings →</button> : <span>Ask an administrator to set it in Amazon Settings.</span>}
         </p>
+      )}
+
+      {LABEL_STATUSES.includes(s.status) && (
+        <AsnPanel shipment={s} canEdit={canEdit} isAdmin={isAdmin} showToast={showToast} onSaved={applySaved} onOpenSettings={onOpenSettings} />
       )}
 
       <HeaderForm key={`header-${s.id}-${s.status}`} shipment={s} editable={canEdit && ['draft', 'ready'].includes(s.status)} showToast={showToast} onSaved={applySaved} />
@@ -477,7 +485,7 @@ function CartonPlan({ shipment: s, editable, suggestions, isAdmin, showToast, on
           )}
         </div>
         {error && <ErrorBox error={error} fallback="Could not save the cartons" />}
-        {s.status === 'ready' && <p className="text-[11px] text-slate-500">Ready: stock is deducted and the cartons are locked. Move it back to draft to change them.</p>}
+        {s.status === 'ready' && <p className="text-[11px] text-slate-500">Ready: stock is deducted and the cartons are locked. {s.asn_transaction_id ? 'An ASN was already sent, so the contents can no longer change.' : 'Move it back to draft to change them.'}</p>}
       </Card>
     </>
   );

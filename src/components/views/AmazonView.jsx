@@ -89,9 +89,17 @@ function SettingsForm({ data, showToast }) {
   const [prefix, setPrefix] = useState(str(data.gs1_company_prefix));
   const [extDigit, setExtDigit] = useState(str(data.sscc_extension_digit ?? 0));
   const prefixError = prefix.trim() && !/^\d{7,10}$/.test(prefix.trim()) ? 'Digits only, 7 to 10 of them' : null;
+  const [shipFromParty, setShipFromParty] = useState(str(data.amazon_ship_from_party_id));
+  const [sellingParty, setSellingParty] = useState(str(data.amazon_selling_party_id));
+  const partyError = (v) => (v.trim() && !/^[A-Za-z0-9]{1,50}$/.test(v.trim()) ? 'Letters and digits only' : null);
+  const shipFromPartyError = partyError(shipFromParty);
+  const sellingPartyError = partyError(sellingParty);
+  const poParties = data.po_selling_party_ids || [];
   const changedRecipes = data.recipes.filter((r) => recipeDays[r.id] !== str(r.shelf_life_days));
   const dirty = days !== str(data.default_shelf_life_days) || shipFrom !== str(data.ship_from) || changedRecipes.length > 0
-    || prefix.trim() !== str(data.gs1_company_prefix) || extDigit !== str(data.sscc_extension_digit ?? 0);
+    || prefix.trim() !== str(data.gs1_company_prefix) || extDigit !== str(data.sscc_extension_digit ?? 0)
+    || shipFromParty.trim() !== str(data.amazon_ship_from_party_id) || sellingParty.trim() !== str(data.amazon_selling_party_id);
+  const invalid = Boolean(prefixError || shipFromPartyError || sellingPartyError);
   const toDays = (v) => (v === '' ? null : Number(v));
 
   const save = useMutation({
@@ -100,6 +108,8 @@ function SettingsForm({ data, showToast }) {
       ship_from: shipFrom.trim() || null,
       gs1_company_prefix: prefix.trim() || null,
       sscc_extension_digit: Number(extDigit),
+      amazon_ship_from_party_id: shipFromParty.trim() || null,
+      amazon_selling_party_id: sellingParty.trim() || null,
       recipes: changedRecipes.map((r) => ({ id: r.id, shelf_life_days: toDays(recipeDays[r.id]) }))
     }).then((r) => r.data),
     onSuccess: (saved) => {
@@ -113,7 +123,7 @@ function SettingsForm({ data, showToast }) {
 
   return (
     <Card title="Shipment Settings" actions={
-      <button onClick={() => save.mutate()} disabled={!dirty || !!prefixError || save.isPending} className="flex items-center gap-1 px-3 py-2 text-xs font-bold bg-slate-900 text-white rounded-lg disabled:opacity-40">
+      <button onClick={() => save.mutate()} disabled={!dirty || invalid || save.isPending} className="flex items-center gap-1 px-3 py-2 text-xs font-bold bg-slate-900 text-white rounded-lg disabled:opacity-40">
         <Save size={14} /> {save.isPending ? 'Saving…' : 'Save settings'}
       </button>
     }>
@@ -137,6 +147,21 @@ function SettingsForm({ data, showToast }) {
             {[...Array(10).keys()].map((d) => <option key={d} value={String(d)}>{d}</option>)}
           </select>
           <span className="block text-[10px] mt-0.5 text-slate-500">First digit of every carton number (SSCC). Leave 0 unless GS1 told you otherwise.</span>
+        </Field>
+        <div className="hidden sm:block" />
+        <Field label="Amazon ship-from party ID" htmlFor="amz-ship-from-party">
+          <input id="amz-ship-from-party" maxLength={50} value={shipFromParty} onChange={(e) => setShipFromParty(e.target.value)} placeholder="Not set"
+            aria-invalid={!!shipFromPartyError} aria-describedby="amz-ship-from-party-help" className={`${inputClass} font-mono ${shipFromPartyError ? '!border-rose-400' : ''}`} />
+          <span id="amz-ship-from-party-help" className={`block text-[10px] mt-0.5 ${shipFromPartyError ? 'font-bold text-rose-700' : 'text-slate-500'}`}>
+            {shipFromPartyError || 'Required to send ASNs: your warehouse ID at Amazon. Ask Vendor Central support if unsure.'}
+          </span>
+        </Field>
+        <Field label="Selling party ID / vendor code" htmlFor="amz-selling-party">
+          <input id="amz-selling-party" maxLength={50} value={sellingParty} onChange={(e) => setSellingParty(e.target.value)} placeholder="9ZMS5"
+            aria-invalid={!!sellingPartyError} aria-describedby="amz-selling-party-help" className={`${inputClass} font-mono ${sellingPartyError ? '!border-rose-400' : ''}`} />
+          <span id="amz-selling-party-help" className={`block text-[10px] mt-0.5 ${sellingPartyError ? 'font-bold text-rose-700' : 'text-slate-500'}`}>
+            {sellingPartyError || (poParties.length ? `Empty: taken from the POs (${poParties.join(', ')}).` : 'Empty: taken from the POs.')}
+          </span>
         </Field>
       </div>
       <div className="overflow-x-auto">
