@@ -1,11 +1,11 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { format } from 'date-fns';
-import { AlertTriangle, Loader2, Pencil, Plus, RefreshCw, Search, Settings2, X } from 'lucide-react';
+import { AlertTriangle, Pencil, Plus, RefreshCw, Save, Search, Settings2, Truck, X } from 'lucide-react';
 import { amazonAPI, recipesAPI, errorMessage } from '../../api/client';
 import { Card, Field, fmt, inputClass, todayIso, useDebounced } from '../ui';
+import { EDIT_ROLES, EmptyState, ErrorBox, Spinner, dateTime, day } from './amazonUi';
+import ShipmentsTab from './AmazonShipments';
 
-const EDIT_ROLES = ['Administrator', 'Shipping Clerk'];
 const STATES = ['New', 'Acknowledged', 'Closed'];
 const STATE_STYLES = {
   New: 'bg-blue-50 text-blue-700',
@@ -13,8 +13,6 @@ const STATE_STYLES = {
   Closed: 'bg-slate-100 text-slate-600'
 };
 
-const day = (v) => (v ? format(new Date(v), 'MMM d, yyyy') : '—');
-const dateTime = (v) => (v ? format(new Date(v), 'MMM d, yyyy h:mm a') : 'never');
 const shipWindow = (po) => (po.ship_window_start ? `${day(po.ship_window_start)} – ${day(po.ship_window_end)}` : '—');
 // Late: Amazon's ship window has opened and the PO is still open.
 const isLate = (po) => po.po_state !== 'Closed' && po.ship_window_start && new Date(po.ship_window_start) <= new Date();
@@ -24,22 +22,14 @@ const lineTotal = (i) => (i.net_cost == null || i.ordered_qty == null ? null : N
 const price = (n, currency) => (n == null ? '—' : `${fmt(n)} ${currency || ''}`.trim());
 const productLabel = (x) => `${x.recipe_name} ${x.format} · ${x.unit_type === 'bag' ? 'bag' : 'box of 12'}`;
 
-function Spinner({ label }) {
-  return (
-    <div className="flex items-center gap-2 text-xs text-slate-500 py-6 justify-center">
-      <Loader2 size={16} className="animate-spin" /> {label}
-    </div>
-  );
-}
-
-function ErrorBox({ error, fallback }) {
-  return <p className="text-xs font-bold text-rose-700 bg-rose-50 border border-rose-200 rounded-lg px-3 py-2">{errorMessage(error, fallback)}</p>;
-}
-
 export default function AmazonView({ currentUserRole, showToast }) {
   const isAdmin = currentUserRole === 'Administrator';
+  const canEdit = EDIT_ROLES.includes(currentUserRole);
   const [tab, setTab] = useState('orders');
+  const [openShipment, setOpenShipment] = useState(null);
   const [result, setResult] = useState(null);
+  const tabs = [['orders', 'Purchase Orders'], ['shipments', 'Shipments'], ...(isAdmin ? [['settings', 'Settings']] : [])];
+  const openShipmentTab = (id) => { setOpenShipment(id); setTab('shipments'); };
   const status = useQuery({ queryKey: ['amazon', 'status'], queryFn: () => amazonAPI.getStatus().then((r) => r.data) });
 
   const last = status.data?.last_sync;
@@ -50,29 +40,107 @@ export default function AmazonView({ currentUserRole, showToast }) {
     <div className="space-y-6 max-w-6xl">
       <StatusBar
         status={status}
-        canSync={EDIT_ROLES.includes(currentUserRole)}
+        canSync={canEdit}
         isAdmin={isAdmin}
         showToast={showToast}
         result={result}
         onResult={setResult}
         unmappedSkus={unmappedSkus}
-        onOpenMapping={() => setTab('mapping')}
+        onOpenMapping={() => setTab('settings')}
       />
 
-      {isAdmin && (
-        <div className="flex bg-slate-200/60 p-1 rounded-xl w-fit">
-          {[['orders', 'Purchase Orders'], ['mapping', 'SKU Mapping']].map(([id, label]) => (
-            <button key={id} onClick={() => setTab(id)} className={`px-4 py-1.5 rounded-lg text-xs font-bold ${tab === id ? 'bg-white shadow-sm text-slate-800' : 'text-slate-500'}`}>
-              {label}
-            </button>
-          ))}
-        </div>
-      )}
+      <div className="flex bg-slate-200/60 p-1 rounded-xl w-fit" role="tablist">
+        {tabs.map(([id, label]) => (
+          <button key={id} role="tab" aria-selected={tab === id} onClick={() => { setTab(id); if (id === 'shipments') setOpenShipment(null); }}
+            className={`px-4 py-1.5 rounded-lg text-xs font-bold ${tab === id ? 'bg-white shadow-sm text-slate-800' : 'text-slate-500'}`}>
+            {label}
+          </button>
+        ))}
+      </div>
 
-      {isAdmin && tab === 'mapping'
-        ? <SkuMapping unmappedSkus={unmappedSkus} showToast={showToast} />
-        : <PurchaseOrders configured={status.data?.configured} />}
+      {tab === 'orders' && <PurchaseOrders configured={status.data?.configured} canEdit={canEdit} showToast={showToast} onCreated={openShipmentTab} />}
+      {tab === 'shipments' && (
+        <ShipmentsTab canEdit={canEdit} isAdmin={isAdmin} showToast={showToast} openId={openShipment} onOpen={setOpenShipment} onOpenSettings={() => setTab('settings')} />
+      )}
+      {tab === 'settings' && isAdmin && (
+        <>
+          <AmazonSettings showToast={showToast} />
+          <SkuMapping unmappedSkus={unmappedSkus} showToast={showToast} />
+        </>
+      )}
     </div>
+  );
+}
+
+function AmazonSettings({ showToast }) {
+  const settings = useQuery({ queryKey: ['amazon', 'settings'], queryFn: () => amazonAPI.getSettings().then((r) => r.data) });
+  if (settings.isPending) return <Card><Spinner label="Loading settings…" /></Card>;
+  if (settings.isError) return <Card><ErrorBox error={settings.error} fallback="Could not load Amazon settings" /></Card>;
+  // Re-mounts with fresh values after each save.
+  return <SettingsForm key={settings.dataUpdatedAt} data={settings.data} showToast={showToast} />;
+}
+
+function SettingsForm({ data, showToast }) {
+  const qc = useQueryClient();
+  const str = (v) => (v == null ? '' : String(v));
+  const [days, setDays] = useState(str(data.default_shelf_life_days));
+  const [shipFrom, setShipFrom] = useState(str(data.ship_from));
+  const [recipeDays, setRecipeDays] = useState(() => Object.fromEntries(data.recipes.map((r) => [r.id, str(r.shelf_life_days)])));
+  const changedRecipes = data.recipes.filter((r) => recipeDays[r.id] !== str(r.shelf_life_days));
+  const dirty = days !== str(data.default_shelf_life_days) || shipFrom !== str(data.ship_from) || changedRecipes.length > 0;
+  const toDays = (v) => (v === '' ? null : Number(v));
+
+  const save = useMutation({
+    mutationFn: () => amazonAPI.saveSettings({
+      default_shelf_life_days: toDays(days),
+      ship_from: shipFrom.trim() || null,
+      recipes: changedRecipes.map((r) => ({ id: r.id, shelf_life_days: toDays(recipeDays[r.id]) }))
+    }).then((r) => r.data),
+    onSuccess: (saved) => {
+      qc.setQueryData(['amazon', 'settings'], saved);
+      // Expiry suggestions depend on shelf life.
+      qc.invalidateQueries({ queryKey: ['amazon', 'shipment'] });
+      showToast('Amazon settings saved');
+    },
+    onError: (e) => showToast(errorMessage(e, 'Could not save the settings'), 'error')
+  });
+
+  return (
+    <Card title="Shipment Settings" actions={
+      <button onClick={() => save.mutate()} disabled={!dirty || save.isPending} className="flex items-center gap-1 px-3 py-2 text-xs font-bold bg-slate-900 text-white rounded-lg disabled:opacity-40">
+        <Save size={14} /> {save.isPending ? 'Saving…' : 'Save settings'}
+      </button>
+    }>
+      <p className="text-xs text-slate-500">Expiry on Amazon cartons = the batch's production date + the recipe's shelf life, or the default below when the recipe has none. With neither, a shipment can't be marked ready unless the expiry is typed on the carton line.</p>
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+        <Field label="Default shelf life (days)" htmlFor="amz-default-days">
+          <input id="amz-default-days" type="number" min={1} max={3650} step={1} value={days} onChange={(e) => setDays(e.target.value)} placeholder="Not set" className={inputClass} />
+        </Field>
+        <Field label="Ship-from address (default for new shipments)" htmlFor="amz-ship-from" className="sm:col-span-2">
+          <input id="amz-ship-from" maxLength={1000} value={shipFrom} onChange={(e) => setShipFrom(e.target.value)} className={inputClass} />
+        </Field>
+      </div>
+      <div className="overflow-x-auto">
+        <table className="w-full text-left text-xs">
+          <thead className="bg-slate-50 text-slate-500 font-bold uppercase border-y">
+            <tr><th className="px-3 py-2">Recipe</th><th className="px-3 py-2 w-48">Shelf life (days)</th></tr>
+          </thead>
+          <tbody className="divide-y">
+            {data.recipes.map((r) => (
+              <tr key={r.id}>
+                <td className="px-3 py-2 font-bold">{r.name}</td>
+                <td className="px-3 py-1.5">
+                  <input aria-label={`Shelf life for ${r.name}`} type="number" min={1} max={3650} step={1} value={recipeDays[r.id]}
+                    onChange={(e) => setRecipeDays((d) => ({ ...d, [r.id]: e.target.value }))}
+                    placeholder={days ? `Default (${days})` : 'Not set'} className={`${inputClass} !w-36`} />
+                </td>
+              </tr>
+            ))}
+            {data.recipes.length === 0 && <tr><td colSpan={2} className="px-3 py-6 text-center text-slate-400">No recipes yet.</td></tr>}
+          </tbody>
+        </table>
+      </div>
+    </Card>
   );
 }
 
@@ -149,16 +217,35 @@ function StatusBar({ status, canSync, isAdmin, showToast, result, onResult, unma
   );
 }
 
-function PurchaseOrders({ configured }) {
+function PurchaseOrders({ configured, canEdit, showToast, onCreated }) {
+  const qc = useQueryClient();
   const [state, setState] = useState('');
   const [search, setSearch] = useState('');
   const q = useDebounced(search.trim());
   const [openPo, setOpenPo] = useState(null);
+  const [selected, setSelected] = useState({}); // po_number -> FC
   const list = useQuery({
     queryKey: ['amazon', 'purchase-orders', state, q],
     queryFn: () => amazonAPI.getPurchaseOrders({ state: state || undefined, q: q || undefined }).then((r) => r.data)
   });
   const filtered = Boolean(state || q);
+  const picked = Object.keys(selected);
+  const fc = picked.length ? selected[picked[0]] : null; // one shipment = one FC
+  const toggle = (po) => setSelected((sel) => {
+    const next = { ...sel };
+    if (next[po.po_number]) delete next[po.po_number]; else next[po.po_number] = po.ship_to_party_id;
+    return next;
+  });
+  const create = useMutation({
+    mutationFn: () => amazonAPI.createShipment(picked).then((r) => r.data),
+    onSuccess: (data) => {
+      setSelected({});
+      qc.invalidateQueries({ queryKey: ['amazon', 'shipments'] });
+      showToast(`Draft shipment created for ${picked.join(', ')}`);
+      onCreated(data.id);
+    },
+    onError: (e) => showToast(errorMessage(e, 'Could not create the shipment'), 'error')
+  });
 
   return (
     <Card title="Amazon Purchase Orders" actions={
@@ -180,11 +267,27 @@ function PurchaseOrders({ configured }) {
           ? <EmptyState title="Amazon is not connected yet" text="Once the Amazon API keys are set on the server, use Sync now to bring in your Vendor Central purchase orders." />
           : <EmptyState title={filtered ? 'No purchase orders match' : 'No purchase orders yet'} text={filtered ? 'Try another state or PO number.' : 'Use Sync now to pull purchase orders from Amazon.'} />
       )}
+      {canEdit && list.data?.length > 0 && (
+        <div className="flex flex-wrap items-center justify-between gap-2 text-xs bg-slate-50 border rounded-lg px-3 py-2">
+          <span className="text-slate-600">
+            {picked.length
+              ? <>{picked.length} PO(s) for FC <b className="font-mono">{fc}</b> selected. POs for other FCs can't join this shipment.</>
+              : 'Tick open POs going to the same FC, then create one shipment for them.'}
+          </span>
+          <div className="flex gap-2">
+            {picked.length > 0 && <button onClick={() => setSelected({})} className="px-2 py-1.5 font-bold text-slate-500">Clear</button>}
+            <button onClick={() => create.mutate()} disabled={!picked.length || create.isPending} className="flex items-center gap-1 px-3 py-1.5 font-bold bg-slate-900 text-white rounded-lg disabled:opacity-40">
+              <Truck size={14} /> {create.isPending ? 'Creating…' : 'Create shipment'}
+            </button>
+          </div>
+        </div>
+      )}
       {list.data?.length > 0 && (
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs">
             <thead className="bg-slate-50 text-slate-500 font-bold uppercase border-y">
               <tr>
+                {canEdit && <th className="px-3 py-2 w-8"><span className="sr-only">Select</span></th>}
                 <th className="px-3 py-2">PO number</th><th className="px-3 py-2">State</th><th className="px-3 py-2">Order date</th>
                 <th className="px-3 py-2">Ship window</th><th className="px-3 py-2">Ship to</th><th className="px-3 py-2 text-right">Items</th><th className="px-3 py-2">Mapping</th>
               </tr>
@@ -192,8 +295,17 @@ function PurchaseOrders({ configured }) {
             <tbody className="divide-y">
               {list.data.map((po) => {
                 const late = isLate(po);
+                const otherFc = fc && po.ship_to_party_id !== fc;
+                const selectable = po.po_state !== 'Closed' && po.ship_to_party_id && !otherFc;
                 return (
                   <tr key={po.id} onClick={() => setOpenPo(po.po_number)} className={`cursor-pointer ${late ? 'bg-rose-50 hover:bg-rose-100' : 'hover:bg-slate-50'}`}>
+                    {canEdit && (
+                      <td className="px-3 py-2" onClick={(e) => e.stopPropagation()}>
+                        <input type="checkbox" aria-label={`Select PO ${po.po_number}`} checked={Boolean(selected[po.po_number])}
+                          disabled={!selected[po.po_number] && !selectable} onChange={() => toggle(po)}
+                          title={po.po_state === 'Closed' ? 'Closed POs cannot ship' : otherFc ? `Goes to ${po.ship_to_party_id}; the selected POs go to ${fc}` : ''} />
+                      </td>
+                    )}
                     <td className="px-3 py-2 font-mono font-bold">
                       <button onClick={(e) => { e.stopPropagation(); setOpenPo(po.po_number); }} className="hover:underline">{po.po_number}</button>
                     </td>
@@ -218,14 +330,6 @@ function PurchaseOrders({ configured }) {
   );
 }
 
-function EmptyState({ title, text }) {
-  return (
-    <div className="text-center py-10 space-y-1">
-      <p className="text-sm font-bold text-slate-700">{title}</p>
-      <p className="text-xs text-slate-500">{text}</p>
-    </div>
-  );
-}
 
 function StateBadge({ state }) {
   return <span className={`inline-block text-[10px] font-bold uppercase tracking-wide px-2 py-0.5 rounded-full ${STATE_STYLES[state] || 'bg-slate-100 text-slate-700'}`}>{state || '—'}</span>;

@@ -201,7 +201,17 @@ export const amazonAPI = {
   getPurchaseOrders: (params) => api.get('/amazon/purchase-orders', { params }),
   getPurchaseOrder: (poNumber) => api.get(`/amazon/purchase-orders/${encodeURIComponent(poNumber)}`),
   getItemMap: () => api.get('/amazon/item-map'),
-  saveItemMap: (data) => api.put('/amazon/item-map', data)
+  saveItemMap: (data) => api.put('/amazon/item-map', data),
+  getShipments: (params) => api.get('/amazon/shipments', { params }),
+  createShipment: (poNumbers) => api.post('/amazon/shipments', { po_numbers: poNumbers }),
+  getShipment: (id) => api.get(`/amazon/shipments/${id}`),
+  updateShipment: (id, data) => api.put(`/amazon/shipments/${id}`, data),
+  saveCartons: (id, cartons) => api.put(`/amazon/shipments/${id}/cartons`, { cartons }),
+  getBatchSuggestions: (id) => api.get(`/amazon/shipments/${id}/batch-suggestions`),
+  // action: 'ready' (deducts stock) | 'draft' | 'cancel'
+  moveShipment: (id, action) => api.post(`/amazon/shipments/${id}/${action}`, {}),
+  getSettings: () => api.get('/amazon/settings'),
+  saveSettings: (data) => api.put('/amazon/settings', data)
 };
 
 // Admin endpoints
