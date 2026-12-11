@@ -23,6 +23,7 @@ export default function Header({ activeTab, ingredientSubTab, currentUser, onLog
     if (activeTab === 'production_planning') return 'Production Planning (Order Boxes to Batch & Bin Calculator)';
     if (activeTab === 'production') return 'Production Runs & Live Packaging Delta';
     if (activeTab === 'shipping') return 'Shipping & QuickBooks Integration';
+    if (activeTab === 'amazon') return 'Amazon Vendor Central Purchase Orders';
     if (activeTab === 'ready_to_ship') return 'Ready to Ship Inventory (Finished Goods)';
     if (activeTab === 'reports') return 'Shipping Reports & Dispatches';
     if (activeTab === 'wastage') return 'Wastage, Scrap & Yield Variance Log';

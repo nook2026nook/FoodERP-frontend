@@ -1,7 +1,6 @@
 import { useState } from 'react';
 import { useMutation } from '@tanstack/react-query';
 import { authAPI, errorMessage } from '../api/client';
-import Icon from './Icon';
 
 export default function LoginModal({ onLogin }) {
   const [email, setEmail] = useState('');

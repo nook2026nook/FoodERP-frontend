@@ -154,7 +154,6 @@ function ItemsCatalog({
   const [saving, setSaving] = useState(false);
   const [searchTerm, setSearchTerm] = useState('');
   const { button, ring, icon: iconClass, search, searchIcon, cost } = ACCENTS[accent];
-  const perLabel = category === 'Baking' ? 'kg' : 'unit';
 
   const set = (field) => (e) => setForm((f) => ({ ...f, [field]: e.target.value }));
   const reset = () => {

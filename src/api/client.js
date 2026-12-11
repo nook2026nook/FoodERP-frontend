@@ -194,6 +194,16 @@ export const qboAPI = {
   releaseLine: (lineId) => api.post(`/shipments/lines/${lineId}/release`)
 };
 
+// Amazon Vendor Central (purchase orders) endpoints
+export const amazonAPI = {
+  getStatus: () => api.get('/amazon/status'),
+  sync: (changedAfter) => api.post('/amazon/sync', changedAfter ? { changed_after: changedAfter } : {}),
+  getPurchaseOrders: (params) => api.get('/amazon/purchase-orders', { params }),
+  getPurchaseOrder: (poNumber) => api.get(`/amazon/purchase-orders/${encodeURIComponent(poNumber)}`),
+  getItemMap: () => api.get('/amazon/item-map'),
+  saveItemMap: (data) => api.put('/amazon/item-map', data)
+};
+
 // Admin endpoints
 export const adminAPI = {
   getUsers: () => api.get('/admin/users'),

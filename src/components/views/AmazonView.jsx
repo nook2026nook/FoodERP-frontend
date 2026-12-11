@@ -1,0 +1,467 @@
+import { useState } from 'react';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { format } from 'date-fns';
+import { AlertTriangle, Loader2, Pencil, Plus, RefreshCw, Search, Settings2, X } from 'lucide-react';
+import { amazonAPI, recipesAPI, errorMessage } from '../../api/client';
+import { Card, Field, fmt, inputClass, todayIso, useDebounced } from '../ui';
+
+const EDIT_ROLES = ['Administrator', 'Shipping Clerk'];
+const STATES = ['New', 'Acknowledged', 'Closed'];
+const STATE_STYLES = {
+  New: 'bg-blue-50 text-blue-700',
+  Acknowledged: 'bg-amber-50 text-amber-700',
+  Closed: 'bg-slate-100 text-slate-600'
+};
+
+const day = (v) => (v ? format(new Date(v), 'MMM d, yyyy') : '—');
+const dateTime = (v) => (v ? format(new Date(v), 'MMM d, yyyy h:mm a') : 'never');
+const shipWindow = (po) => (po.ship_window_start ? `${day(po.ship_window_start)} – ${day(po.ship_window_end)}` : '—');
+// Late: Amazon's ship window has opened and the PO is still open.
+const isLate = (po) => po.po_state !== 'Closed' && po.ship_window_start && new Date(po.ship_window_start) <= new Date();
+const qtyLabel = (i) => (i.ordered_qty == null ? '—' : `${i.ordered_qty} ${i.ordered_unit || ''}${i.ordered_unit_size ? ` (x${i.ordered_unit_size})` : ''}`);
+// shortcut: Amazon's netCost is per each, so a case line costs qty × unit size × cost; confirm against a real PO once keys are set.
+const lineTotal = (i) => (i.net_cost == null || i.ordered_qty == null ? null : Number(i.net_cost) * i.ordered_qty * (i.ordered_unit_size || 1));
+const price = (n, currency) => (n == null ? '—' : `${fmt(n)} ${currency || ''}`.trim());
+const productLabel = (x) => `${x.recipe_name} ${x.format} · ${x.unit_type === 'bag' ? 'bag' : 'box of 12'}`;
+
+function Spinner({ label }) {
+  return (
+    <div className="flex items-center gap-2 text-xs text-slate-500 py-6 justify-center">
+      <Loader2 size={16} className="animate-spin" /> {label}
+    </div>
+  );
+}
+
+function ErrorBox({ error, fallback }) {
+  return <p className="text-xs font-bold text-rose-700 bg-rose-50 border border-rose-200 rounded-lg px-3 py-2">{errorMessage(error, fallback)}</p>;
+}
+
+export default function AmazonView({ currentUserRole, showToast }) {
+  const isAdmin = currentUserRole === 'Administrator';
+  const [tab, setTab] = useState('orders');
+  const [result, setResult] = useState(null);
+  const status = useQuery({ queryKey: ['amazon', 'status'], queryFn: () => amazonAPI.getStatus().then((r) => r.data) });
+
+  const last = status.data?.last_sync;
+  // SKUs the latest sync could not map: from this session's sync, else from the last good run.
+  const unmappedSkus = (result || (last?.ok ? last.counts : null))?.unmapped_skus || [];
+
+  return (
+    <div className="space-y-6 max-w-6xl">
+      <StatusBar
+        status={status}
+        canSync={EDIT_ROLES.includes(currentUserRole)}
+        isAdmin={isAdmin}
+        showToast={showToast}
+        result={result}
+        onResult={setResult}
+        unmappedSkus={unmappedSkus}
+        onOpenMapping={() => setTab('mapping')}
+      />
+
+      {isAdmin && (
+        <div className="flex bg-slate-200/60 p-1 rounded-xl w-fit">
+          {[['orders', 'Purchase Orders'], ['mapping', 'SKU Mapping']].map(([id, label]) => (
+            <button key={id} onClick={() => setTab(id)} className={`px-4 py-1.5 rounded-lg text-xs font-bold ${tab === id ? 'bg-white shadow-sm text-slate-800' : 'text-slate-500'}`}>
+              {label}
+            </button>
+          ))}
+        </div>
+      )}
+
+      {isAdmin && tab === 'mapping'
+        ? <SkuMapping unmappedSkus={unmappedSkus} showToast={showToast} />
+        : <PurchaseOrders configured={status.data?.configured} />}
+    </div>
+  );
+}
+
+function StatusBar({ status, canSync, isAdmin, showToast, result, onResult, unmappedSkus, onOpenMapping }) {
+  const qc = useQueryClient();
+  const [since, setSince] = useState('');
+  const sync = useMutation({
+    mutationFn: () => amazonAPI.sync(since ? new Date(`${since}T00:00:00`).toISOString() : undefined).then((r) => r.data),
+    onSuccess: (data) => {
+      onResult(data);
+      showToast(`Amazon sync finished: ${data.pos} PO(s), ${data.items} item(s)${data.unmapped_skus.length ? `, ${data.unmapped_skus.length} SKU(s) not mapped` : ''}`,
+        data.unmapped_skus.length ? 'error' : 'success');
+      setSince('');
+    },
+    onError: (e) => showToast(errorMessage(e, 'Amazon sync failed'), 'error'),
+    onSettled: () => qc.invalidateQueries({ queryKey: ['amazon'] })
+  });
+
+  if (status.isPending) return <Card><Spinner label="Loading Amazon status…" /></Card>;
+  if (status.isError) return <Card><ErrorBox error={status.error} fallback="Could not load Amazon status" /></Card>;
+
+  const { configured, last_sync: last, counts } = status.data;
+  const shown = result || (last?.ok ? last.counts : null);
+
+  return (
+    <div className="bg-white rounded-2xl shadow-sm border p-5 space-y-3">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-center gap-3">
+          <span className={`w-2.5 h-2.5 rounded-full ${configured ? 'bg-emerald-500' : 'bg-slate-300'}`} aria-hidden="true" />
+          <div>
+            <h3 className="text-sm font-bold text-slate-800">
+              Amazon Vendor Central {configured ? 'configured' : '· Amazon keys not set'}
+            </h3>
+            <p className="text-[11px] text-slate-500">
+              {!last && 'Never synced.'}
+              {last?.ok === true && <>Last sync: {dateTime(last.finished_at)} · {last.counts.pos} PO(s), {last.counts.items} item(s)</>}
+              {last?.ok === false && <span className="text-rose-700 font-bold">Last sync failed {dateTime(last.finished_at)}: {last.error}</span>}
+              {last && last.ok == null && <>Last sync started {dateTime(last.started_at)} and did not finish.</>}
+              {' · '}{counts.open_pos} open of {counts.pos} PO(s)
+            </p>
+          </div>
+        </div>
+        {canSync && configured && (
+          <div className="flex flex-wrap items-center gap-2 text-xs">
+            <label htmlFor="amz-since" className="font-bold text-slate-600">Since (optional)</label>
+            <input id="amz-since" type="date" value={since} max={todayIso()} onChange={(e) => setSince(e.target.value)} className="border rounded-lg px-2 py-1" />
+            <button onClick={() => sync.mutate()} disabled={sync.isPending} className="flex items-center gap-1 px-3 py-2 text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg disabled:opacity-60">
+              <RefreshCw size={14} className={sync.isPending ? 'animate-spin' : ''} /> {sync.isPending ? 'Syncing…' : 'Sync now'}
+            </button>
+          </div>
+        )}
+      </div>
+
+      {canSync && configured && (
+        <p className="text-[11px] text-slate-500">Leave “Since” empty to pick up changes since the last sync (the first sync reads 30 days). Set it for a first full sync; Amazon keeps 6 months.</p>
+      )}
+
+      {result && (
+        <p className="text-xs text-emerald-800 bg-emerald-50 border border-emerald-200 rounded-lg px-3 py-2">
+          Sync finished: {result.pos} purchase order(s) and {result.items} item(s) saved.
+        </p>
+      )}
+
+      {shown && counts.unmapped_items > 0 && unmappedSkus.length > 0 && (
+        <div className="text-xs text-rose-800 bg-rose-50 border border-rose-200 rounded-lg px-3 py-2 space-y-1">
+          <p className="font-bold flex items-center gap-1"><AlertTriangle size={14} /> {counts.unmapped_items} PO item(s) use SKUs that aren't mapped to a product:</p>
+          <p className="font-mono">{unmappedSkus.join(', ')}</p>
+          {isAdmin
+            ? <button onClick={onOpenMapping} className="font-bold underline">Open SKU mapping →</button>
+            : <p>Ask an administrator to map them.</p>}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function PurchaseOrders({ configured }) {
+  const [state, setState] = useState('');
+  const [search, setSearch] = useState('');
+  const q = useDebounced(search.trim());
+  const [openPo, setOpenPo] = useState(null);
+  const list = useQuery({
+    queryKey: ['amazon', 'purchase-orders', state, q],
+    queryFn: () => amazonAPI.getPurchaseOrders({ state: state || undefined, q: q || undefined }).then((r) => r.data)
+  });
+  const filtered = Boolean(state || q);
+
+  return (
+    <Card title="Amazon Purchase Orders" actions={
+      <div className="flex flex-wrap gap-2">
+        <select aria-label="Filter by state" value={state} onChange={(e) => setState(e.target.value)} className={`${inputClass} !w-40`}>
+          <option value="">All states</option>
+          {STATES.map((s) => <option key={s} value={s}>{s}</option>)}
+        </select>
+        <div className="relative">
+          <Search size={14} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400" />
+          <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search PO number" aria-label="Search PO number" className={`${inputClass} !w-48 pl-8`} />
+        </div>
+      </div>
+    }>
+      {list.isPending && <Spinner label="Loading purchase orders…" />}
+      {list.isError && <ErrorBox error={list.error} fallback="Could not load purchase orders" />}
+      {list.data && list.data.length === 0 && (
+        configured === false && !filtered
+          ? <EmptyState title="Amazon is not connected yet" text="Once the Amazon API keys are set on the server, use Sync now to bring in your Vendor Central purchase orders." />
+          : <EmptyState title={filtered ? 'No purchase orders match' : 'No purchase orders yet'} text={filtered ? 'Try another state or PO number.' : 'Use Sync now to pull purchase orders from Amazon.'} />
+      )}
+      {list.data?.length > 0 && (
+        <div className="overflow-x-auto">
+          <table className="w-full text-left text-xs">
+            <thead className="bg-slate-50 text-slate-500 font-bold uppercase border-y">
+              <tr>
+                <th className="px-3 py-2">PO number</th><th className="px-3 py-2">State</th><th className="px-3 py-2">Order date</th>
+                <th className="px-3 py-2">Ship window</th><th className="px-3 py-2">Ship to</th><th className="px-3 py-2 text-right">Items</th><th className="px-3 py-2">Mapping</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y">
+              {list.data.map((po) => {
+                const late = isLate(po);
+                return (
+                  <tr key={po.id} onClick={() => setOpenPo(po.po_number)} className={`cursor-pointer ${late ? 'bg-rose-50 hover:bg-rose-100' : 'hover:bg-slate-50'}`}>
+                    <td className="px-3 py-2 font-mono font-bold">
+                      <button onClick={(e) => { e.stopPropagation(); setOpenPo(po.po_number); }} className="hover:underline">{po.po_number}</button>
+                    </td>
+                    <td className="px-3 py-2"><StateBadge state={po.po_state} /></td>
+                    <td className="px-3 py-2 whitespace-nowrap">{day(po.po_date)}</td>
+                    <td className={`px-3 py-2 whitespace-nowrap ${late ? 'text-rose-700 font-bold' : ''}`}>
+                      {shipWindow(po)}{late && <span className="ml-1 text-[10px] uppercase">· window open</span>}
+                    </td>
+                    <td className="px-3 py-2 font-mono">{po.ship_to_party_id || '—'}</td>
+                    <td className="px-3 py-2 text-right tabular-nums">{po.item_count}</td>
+                    <td className="px-3 py-2"><MappingBadge po={po} /></td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+          {list.data.length === 500 && <p className="text-[11px] text-slate-500 mt-2">Showing the first 500; filter by state or search to narrow down.</p>}
+        </div>
+      )}
+      {openPo && <PoDrawer poNumber={openPo} onClose={() => setOpenPo(null)} />}
+    </Card>
+  );
+}
+
+function EmptyState({ title, text }) {
+  return (
+    <div className="text-center py-10 space-y-1">
+      <p className="text-sm font-bold text-slate-700">{title}</p>
+      <p className="text-xs text-slate-500">{text}</p>
+    </div>
+  );
+}
+
+function StateBadge({ state }) {
+  return <span className={`inline-block text-[10px] font-bold uppercase tracking-wide px-2 py-0.5 rounded-full ${STATE_STYLES[state] || 'bg-slate-100 text-slate-700'}`}>{state || '—'}</span>;
+}
+
+function MappingBadge({ po }) {
+  if (!po.item_count) return <span className="text-slate-400">No items</span>;
+  return po.all_mapped
+    ? <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700">All mapped</span>
+    : <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-rose-50 text-rose-700">{po.unmapped_count} not mapped</span>;
+}
+
+function PoDrawer({ poNumber, onClose }) {
+  const po = useQuery({
+    queryKey: ['amazon', 'purchase-order', poNumber],
+    queryFn: () => amazonAPI.getPurchaseOrder(poNumber).then((r) => r.data)
+  });
+  const d = po.data;
+  const currencies = d ? [...new Set(d.items.map((i) => i.currency).filter(Boolean))] : [];
+  const total = d && currencies.length <= 1 ? d.items.reduce((sum, i) => sum + (lineTotal(i) || 0), 0) : null;
+
+  return (
+    <div className="fixed inset-0 z-50 flex justify-end">
+      <div className="absolute inset-0 bg-slate-950/50 backdrop-blur-sm" onClick={onClose} />
+      <div role="dialog" aria-modal="true" aria-label={`Purchase order ${poNumber}`} className="relative bg-white w-full max-w-3xl h-full overflow-y-auto p-6 shadow-2xl space-y-5">
+        <div className="flex items-center justify-between border-b pb-3">
+          <div>
+            <h3 className="font-bold text-slate-800 text-sm uppercase tracking-wide">Purchase order <span className="font-mono">{poNumber}</span></h3>
+            {d && <div className="mt-1 flex items-center gap-2"><StateBadge state={d.po_state} />{isLate(d) && <span className="text-[11px] font-bold text-rose-700">Ship window has opened</span>}</div>}
+          </div>
+          <button onClick={onClose} className="text-slate-400 hover:text-slate-600" aria-label="Close"><X size={20} /></button>
+        </div>
+
+        {po.isPending && <Spinner label="Loading purchase order…" />}
+        {po.isError && <ErrorBox error={po.error} fallback="Could not load the purchase order" />}
+        {d && (
+          <>
+            <dl className="grid grid-cols-2 sm:grid-cols-3 gap-3 text-xs">
+              {[
+                ['Order date', day(d.po_date)],
+                ['Ship window', shipWindow(d)],
+                ['Cancel deadline', day(d.cancel_deadline)],
+                ['Ship to (FC)', d.ship_to_party_id || '—'],
+                ['Vendor code', d.selling_party_id || '—'],
+                ['Freight terms', d.freight_terms || '—'],
+                ['Payment', d.payment_terms || '—'],
+                ['Last changed at Amazon', dateTime(d.last_changed_at)],
+                ['Synced', dateTime(d.synced_at)]
+              ].map(([label, value]) => (
+                <div key={label} className="bg-slate-50 rounded-lg px-3 py-2">
+                  <dt className="text-[10px] font-bold uppercase text-slate-500">{label}</dt>
+                  <dd className="font-semibold text-slate-800">{value}</dd>
+                </div>
+              ))}
+            </dl>
+
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-xs">
+                <thead className="bg-slate-50 text-slate-500 font-bold uppercase border-y">
+                  <tr>
+                    <th className="px-3 py-2">#</th><th className="px-3 py-2">ASIN</th><th className="px-3 py-2">SKU</th><th className="px-3 py-2 text-right">Quantity</th>
+                    <th className="px-3 py-2 text-right">Unit cost</th><th className="px-3 py-2 text-right">Total</th><th className="px-3 py-2">Product</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y">
+                  {d.items.map((i) => (
+                    <tr key={i.id} className={i.recipe_id ? '' : 'bg-amber-50/50'}>
+                      <td className="px-3 py-2 text-slate-500">{i.item_seq}</td>
+                      <td className="px-3 py-2 font-mono">{i.asin || '—'}</td>
+                      <td className="px-3 py-2 font-mono">{i.vendor_sku || '—'}</td>
+                      <td className="px-3 py-2 text-right whitespace-nowrap">{qtyLabel(i)}</td>
+                      <td className="px-3 py-2 text-right tabular-nums whitespace-nowrap">{price(i.net_cost, i.currency)}</td>
+                      <td className="px-3 py-2 text-right tabular-nums whitespace-nowrap">{price(lineTotal(i), i.currency)}</td>
+                      <td className="px-3 py-2">
+                        {i.recipe_id
+                          ? productLabel(i)
+                          : <span className="inline-flex items-center gap-1 font-bold text-rose-700"><AlertTriangle size={12} /> Not mapped</span>}
+                      </td>
+                    </tr>
+                  ))}
+                  {d.items.length === 0 && <tr><td colSpan={7} className="px-3 py-6 text-center text-slate-400">This purchase order has no items.</td></tr>}
+                </tbody>
+                {total != null && d.items.length > 0 && (
+                  <tfoot>
+                    <tr className="border-t font-bold">
+                      <td colSpan={5} className="px-3 py-2 text-right">PO total</td>
+                      <td className="px-3 py-2 text-right tabular-nums whitespace-nowrap">{price(total, currencies[0])}</td>
+                      <td />
+                    </tr>
+                  </tfoot>
+                )}
+              </table>
+            </div>
+          </>
+        )}
+      </div>
+    </div>
+  );
+}
+
+const emptyForm = { vendor_sku: '', asin: '', recipe_id: '', format: '575g', unit_type: 'box', units_per_case: '', notes: '' };
+
+function SkuMapping({ unmappedSkus, showToast }) {
+  const qc = useQueryClient();
+  const [form, setForm] = useState(null);
+  const [editing, setEditing] = useState(false);
+  const map = useQuery({ queryKey: ['amazon', 'item-map'], queryFn: () => amazonAPI.getItemMap().then((r) => r.data) });
+  const recipes = useQuery({ queryKey: ['recipes', 'options'], queryFn: () => recipesAPI.options().then((r) => r.data) });
+  const save = useMutation({
+    mutationFn: (data) => amazonAPI.saveItemMap(data).then((r) => r.data),
+    onSuccess: (data) => {
+      showToast(`${data.mapping.vendor_sku} mapped${data.applied ? `; ${data.applied} PO item(s) updated` : ''}`);
+      setForm(null);
+      qc.invalidateQueries({ queryKey: ['amazon'] });
+    },
+    onError: (e) => showToast(errorMessage(e, 'Could not save the mapping'), 'error')
+  });
+
+  const mappedSkus = new Set((map.data || []).map((m) => m.vendor_sku));
+  const pending = unmappedSkus.filter((s) => !mappedSkus.has(s));
+  const set = (field) => (e) => setForm((f) => ({ ...f, [field]: e.target.value }));
+
+  const startNew = (sku = '') => {
+    setEditing(false);
+    // The sync reports items without a vendor SKU as "ASIN <asin>".
+    setForm(sku.startsWith('ASIN ') ? { ...emptyForm, asin: sku.slice(5) } : { ...emptyForm, vendor_sku: sku });
+  };
+  const startEdit = (m) => {
+    setEditing(true);
+    setForm({ ...emptyForm, ...m, asin: m.asin || '', units_per_case: m.units_per_case ?? '', notes: m.notes || '' });
+  };
+  const submit = (e) => {
+    e.preventDefault();
+    save.mutate({
+      vendor_sku: form.vendor_sku.trim(),
+      asin: form.asin.trim() || null,
+      recipe_id: form.recipe_id,
+      format: form.format,
+      unit_type: form.unit_type,
+      units_per_case: form.units_per_case === '' ? null : Number(form.units_per_case),
+      notes: form.notes.trim() || null
+    });
+  };
+
+  return (
+    <Card title="Amazon SKU Mapping" actions={
+      !form && <button onClick={() => startNew()} className="flex items-center gap-1 px-3 py-2 text-xs font-bold bg-slate-900 text-white rounded-lg"><Plus size={14} /> Add mapping</button>
+    }>
+      <p className="text-xs text-slate-500">Tell the ERP what each Amazon vendor SKU is: which recipe, which size, and whether one unit is a box of 12 or a single bag. PO items with unmapped SKUs are kept for review, never guessed.</p>
+
+      {pending.length > 0 && (
+        <div className="text-xs bg-amber-50 border border-amber-200 rounded-lg px-3 py-2 space-y-2">
+          <p className="font-bold text-amber-800 flex items-center gap-1"><AlertTriangle size={14} /> Not mapped yet (from the last sync). Click one to map it:</p>
+          <div className="flex flex-wrap gap-1.5">
+            {pending.map((s) => (
+              <button key={s} onClick={() => startNew(s)} className="font-mono px-2 py-1 bg-white border border-amber-300 rounded-md hover:bg-amber-100">{s}</button>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {form && (
+        <form onSubmit={submit} className="border rounded-xl p-4 bg-slate-50 space-y-3">
+          <div className="flex items-center justify-between">
+            <h4 className="text-xs font-bold uppercase text-slate-600 flex items-center gap-1"><Settings2 size={14} /> {editing ? `Edit ${form.vendor_sku}` : 'New mapping'}</h4>
+            <button type="button" onClick={() => setForm(null)} className="text-slate-400 hover:text-slate-600" aria-label="Cancel"><X size={18} /></button>
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <Field label="Vendor SKU" htmlFor="amz-sku">
+              <input id="amz-sku" required maxLength={100} value={form.vendor_sku} onChange={set('vendor_sku')} readOnly={editing} className={`${inputClass} font-mono ${editing ? 'bg-slate-100' : ''}`} />
+            </Field>
+            <Field label="ASIN (optional)" htmlFor="amz-asin">
+              <input id="amz-asin" maxLength={20} value={form.asin} onChange={set('asin')} className={`${inputClass} font-mono`} />
+            </Field>
+            <Field label="Recipe" htmlFor="amz-recipe">
+              <select id="amz-recipe" required value={form.recipe_id} onChange={set('recipe_id')} className={inputClass} disabled={recipes.isPending}>
+                <option value="">{recipes.isPending ? 'Loading recipes…' : 'Pick a recipe'}</option>
+                {(recipes.data || []).map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}
+              </select>
+            </Field>
+            <Field label="Size" htmlFor="amz-format">
+              <select id="amz-format" value={form.format} onChange={set('format')} className={inputClass}>
+                <option value="575g">575g</option><option value="312g">312g</option>
+              </select>
+            </Field>
+            <Field label="1 unit is" htmlFor="amz-unit">
+              <select id="amz-unit" value={form.unit_type} onChange={set('unit_type')} className={inputClass}>
+                <option value="box">Box (12 bags)</option><option value="bag">Bag</option>
+              </select>
+            </Field>
+            <Field label="Units per case (optional)" htmlFor="amz-upc">
+              <input id="amz-upc" type="number" min={1} step={1} value={form.units_per_case} onChange={set('units_per_case')} className={inputClass} />
+            </Field>
+          </div>
+          <Field label="Notes (optional)" htmlFor="amz-notes">
+            <input id="amz-notes" maxLength={1000} value={form.notes} onChange={set('notes')} className={inputClass} />
+          </Field>
+          {recipes.isError && <ErrorBox error={recipes.error} fallback="Could not load recipes" />}
+          <div className="flex justify-end gap-2">
+            <button type="button" onClick={() => setForm(null)} className="px-3 py-2 text-xs font-bold text-slate-500">Cancel</button>
+            <button type="submit" disabled={save.isPending} className="px-4 py-2 text-xs font-bold bg-slate-900 text-white rounded-lg disabled:opacity-60">
+              {save.isPending ? 'Saving…' : 'Save mapping'}
+            </button>
+          </div>
+        </form>
+      )}
+
+      {map.isPending && <Spinner label="Loading mappings…" />}
+      {map.isError && <ErrorBox error={map.error} fallback="Could not load the SKU mapping" />}
+      {map.data && (
+        <div className="overflow-x-auto">
+          <table className="w-full text-left text-xs">
+            <thead className="bg-slate-50 text-slate-500 font-bold uppercase border-y">
+              <tr>
+                <th className="px-3 py-2">Vendor SKU</th><th className="px-3 py-2">ASIN</th><th className="px-3 py-2">Product</th>
+                <th className="px-3 py-2 text-right">Units / case</th><th className="px-3 py-2">Notes</th><th className="px-3 py-2" />
+              </tr>
+            </thead>
+            <tbody className="divide-y">
+              {map.data.map((m) => (
+                <tr key={m.vendor_sku}>
+                  <td className="px-3 py-2 font-mono font-bold">{m.vendor_sku}</td>
+                  <td className="px-3 py-2 font-mono">{m.asin || '—'}</td>
+                  <td className="px-3 py-2">{productLabel(m)}</td>
+                  <td className="px-3 py-2 text-right tabular-nums">{m.units_per_case ?? '—'}</td>
+                  <td className="px-3 py-2 text-slate-500">{m.notes || ''}</td>
+                  <td className="px-3 py-2 text-right">
+                    <button onClick={() => startEdit(m)} className="p-1 text-slate-400 hover:text-slate-700" aria-label={`Edit mapping for ${m.vendor_sku}`}><Pencil size={14} /></button>
+                  </td>
+                </tr>
+              ))}
+              {map.data.length === 0 && <tr><td colSpan={6} className="px-3 py-6 text-center text-slate-400">No SKUs mapped yet.</td></tr>}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </Card>
+  );
+}

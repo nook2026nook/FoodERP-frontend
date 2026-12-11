@@ -1,6 +1,4 @@
 import { useState, useEffect, useCallback } from 'react';
-import { useQuery } from '@tanstack/react-query';
-import { authAPI } from './api/client';
 import LoginModal from './components/LoginModal';
 import ChangePasswordScreen from './components/ChangePasswordScreen';
 import Sidebar from './components/Sidebar';
@@ -18,6 +16,7 @@ import RecipesView from './components/views/RecipesView';
 import ProductionView from './components/views/ProductionView';
 import ProductionPlanningView from './components/views/ProductionPlanningView';
 import ShippingView from './components/views/ShippingView';
+import AmazonView from './components/views/AmazonView';
 import ReadyToShipView from './components/views/ReadyToShipView';
 import ReportsView from './components/views/ReportsView';
 import WastageView from './components/views/WastageView';
@@ -75,11 +74,13 @@ function App() {
     setActiveTab('dashboard');
   };
 
-  const allowedMenus = currentUser
+  const menuList = currentUser
     ? (currentUser.role === 'Administrator'
       ? ['dashboard', 'ingredients_hub', 'receiving', 'recipes', 'production_planning', 'production', 'ready_to_ship', 'shipping', 'reports', 'wastage', 'recall', 'help']
       : (currentUser.allowedMenus || []))
     : [];
+  // Amazon is part of Shipping: same permission, its own screen.
+  const allowedMenus = menuList.includes('shipping') ? [...menuList, 'amazon'] : menuList;
 
   // Land on the first accessible module if the current one is not permitted.
   useEffect(() => {
@@ -253,6 +254,13 @@ function App() {
 
           {allowedMenus.includes('shipping') && activeTab === 'shipping' && (
             <ShippingView
+              currentUserRole={currentUser.role}
+              showToast={showToast}
+            />
+          )}
+
+          {allowedMenus.includes('amazon') && activeTab === 'amazon' && (
+            <AmazonView
               currentUserRole={currentUser.role}
               showToast={showToast}
             />

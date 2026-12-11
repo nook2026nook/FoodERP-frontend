@@ -75,6 +75,7 @@ export default function Sidebar({
           {can('production') && <NavButton icon="Cpu" label="Production & Packaging" active={activeTab === 'production'} onClick={() => onNavClick('production')} color="emerald" />}
           {can('ready_to_ship') && <NavButton icon="PackageCheck" label="Ready to Ship Inventory" active={activeTab === 'ready_to_ship'} onClick={() => onNavClick('ready_to_ship')} color="blue" />}
           {can('shipping') && <NavButton icon="Send" label="Shipping & QuickBooks" active={activeTab === 'shipping'} onClick={() => onNavClick('shipping')} color="emerald" />}
+          {can('shipping') && <NavButton icon="ShoppingCart" label="Amazon Vendor Orders" active={activeTab === 'amazon'} onClick={() => onNavClick('amazon')} color="orange" />}
           {can('reports') && <NavButton icon="BarChart2" label="Reports & Dispatches" active={activeTab === 'reports'} onClick={() => onNavClick('reports')} color="indigo" />}
           {can('wastage') && <NavButton icon="AlertTriangle" label="Wastage & Variance Log" active={activeTab === 'wastage'} onClick={() => onNavClick('wastage')} color="orange" />}
           {can('recall') && <NavButton icon="ShieldAlert" label="FSMA Mock Recall Dossier" active={activeTab === 'recall'} onClick={() => onNavClick('recall')} color="rose" />}

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Trash2, Pencil, ShieldCheck, ShieldAlert, Ban } from 'lucide-react';
 import { batchesAPI, recipesAPI, errorMessage } from '../../api/client';
-import { Card, Field, StatusPill, inputClass, fmt, money, qty, todayIso, useDebounced } from '../ui';
+import { Field, StatusPill, inputClass, fmt, money, qty, todayIso, useDebounced } from '../ui';
 import Icon from '../Icon';
 import ExportDropdownMenu, { downloadCSV, todayStamp, usePageExport } from '../PageExport';
 
@@ -340,6 +340,7 @@ function BakingRunEditor({ row, recipes, selectedRecipeIds, canEdit, onChange, o
       })
       .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- recalculate only when the inputs change, not on every parent render
   }, [query]);
 
   const updateSplit = (itemId, splits) => onChange({
@@ -600,6 +601,7 @@ function PackagingRunEditor({ row, onChange, canEdit }) {
       })
       .catch((e) => { if (active && latestSignature.current === query) setError(errorMessage(e, 'Could not calculate packaging')); });
     return () => { active = false; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- recalculate only when the inputs change, not on every parent render
   }, [query]);
 
   const setCount = (field, value) => onChange({
@@ -726,6 +728,7 @@ function PackagingScreen({ batches, batchNumber, setBatchNumber, canEdit, showTo
     setPackagingDate(first.packaging_date ? String(first.packaging_date).slice(0, 10) : todayIso());
     setEmployees(employeesFor(first.packaging_employees || []));
     setRuns(selectedGroup.rows.map(packagingRunFrom));
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- selectedGroup is derived from these two
   }, [batchNumber, batches]);
 
   // Functional updates also get the other rows, so lot suggestions can skip what they use.
