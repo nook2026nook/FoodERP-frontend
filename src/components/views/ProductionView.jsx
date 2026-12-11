@@ -37,6 +37,19 @@ const splitsAfterOthers = (requirements, otherRuns = []) => {
 };
 
 /** Flatten editable splits to the API shape. */
+// Lot splits that don't add up to the requirement: ask, then save again with the amounts entered.
+async function saveIgnoringMismatch(send) {
+  try {
+    return await send({});
+  } catch (e) {
+    const d = e.response?.data;
+    if (d?.code !== 'SPLIT_MISMATCH' || !window.confirm(`${d.error}
+
+Ignore this and save with the lot amounts entered?`)) throw e;
+    return send({ ignore_split_mismatch: true });
+  }
+}
+
 const splitsPayload = (splits) => Object.entries(splits).flatMap(([itemId, rows]) =>
   rows.filter((r) => r.lot_id && parseFloat(r.quantity) > 0)
     .map((r) => ({ item_id: itemId, lot_id: r.lot_id, quantity: parseFloat(r.quantity) })));
@@ -424,7 +437,8 @@ function BakingScreen({ prefill, recipes, canEdit, showToast, onSaved }) {
     }
     setSaving(true);
     try {
-      const { data } = await batchesAPI.saveBakingGroup({
+      const { data } = await saveIgnoringMismatch((ignore) => batchesAPI.saveBakingGroup({
+        ...ignore,
         batch_number: batchNumber.trim(),
         original_batch_number: prefill?.batch_number,
         production_date: productionDate,
@@ -437,7 +451,7 @@ function BakingScreen({ prefill, recipes, canEdit, showToast, onSaved }) {
           scale_basis: run.scale_basis || recipes.find((recipe) => recipe.id === run.recipe_id)?.scale_basis || 'batch',
           splits: splitsPayload(run.splits)
         }))
-      });
+      }));
       showToast(`Batch #${data.batch_number} saved with ${data.runs.length} flavor(s)`);
       await onSaved(data, goToPackaging);
     } catch (e) {
@@ -728,7 +742,8 @@ function PackagingScreen({ batches, batchNumber, setBatchNumber, canEdit, showTo
     if (runs.some((run) => !run.result)) { showToast('Wait for packaging requirements to finish loading', 'error'); return; }
     setSaving(true);
     try {
-      const { data } = await batchesAPI.savePackagingGroup({
+      const { data } = await saveIgnoringMismatch((ignore) => batchesAPI.savePackagingGroup({
+        ...ignore,
         batch_number: batchNumber,
         packaging_date: packagingDate,
         packaging_employees: validEmployees,
@@ -740,7 +755,7 @@ function PackagingScreen({ batches, batchNumber, setBatchNumber, canEdit, showTo
           bags_312g: parseInt(run.bags_312g, 10) || 0,
           splits: splitsPayload(run.splits)
         }))
-      });
+      }));
       showToast(`Packaging saved for Batch #${data.batch_number} (${data.runs.length} flavor(s))`);
       await onSaved();
     } catch (e) {
