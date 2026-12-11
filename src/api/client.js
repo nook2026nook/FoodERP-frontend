@@ -210,6 +210,13 @@ export const amazonAPI = {
   getBatchSuggestions: (id) => api.get(`/amazon/shipments/${id}/batch-suggestions`),
   // action: 'ready' (deducts stock) | 'draft' | 'cancel'
   moveShipment: (id, action) => api.post(`/amazon/shipments/${id}/${action}`, {}),
+  // Printable HTML; errors still come back as JSON text, parsed here so errorMessage() can read them.
+  getLabelsHtml: (id) => api.get(`/amazon/shipments/${id}/labels`, { responseType: 'text' }).catch((e) => {
+    if (typeof e.response?.data === 'string') {
+      try { e.response.data = JSON.parse(e.response.data); } catch { /* not JSON: keep the text */ }
+    }
+    throw e;
+  }),
   getSettings: () => api.get('/amazon/settings'),
   saveSettings: (data) => api.put('/amazon/settings', data)
 };

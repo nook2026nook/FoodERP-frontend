@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { AlertTriangle, ArrowLeft, Copy, PackageCheck, Plus, Save, Trash2, Undo2, Wand2, XCircle } from 'lucide-react';
+import { AlertTriangle, ArrowLeft, Copy, PackageCheck, Plus, Printer, Save, Trash2, Undo2, Wand2, XCircle } from 'lucide-react';
 import { amazonAPI, errorMessage } from '../../api/client';
 import { Card, Field, fmt, inputClass } from '../ui';
 import { ErrorBox, EmptyState, Spinner, dateTime, day } from './amazonUi';
@@ -22,6 +22,7 @@ function ShipmentStatus({ status }) {
   );
 }
 
+const LABEL_STATUSES = ['ready', 'asn_submitted', 'asn_accepted', 'asn_rejected'];
 const shortId = (id) => id.slice(0, 8).toUpperCase();
 const num = (v) => (v === '' || v == null ? null : Number(v));
 const str = (v) => (v == null ? '' : String(v));
@@ -107,6 +108,7 @@ function ShipmentBuilder({ id, canEdit, isAdmin, showToast, onBack, onOpenSettin
     enabled: draft && canEdit
   });
   const [error, setError] = useState(null);
+  const [printing, setPrinting] = useState(false);
 
   const applySaved = (data) => {
     qc.setQueryData(['amazon', 'shipment', id], data);
@@ -135,6 +137,28 @@ function ShipmentBuilder({ id, canEdit, isAdmin, showToast, onBack, onOpenSettin
     }[action];
     if (window.confirm(text)) move.mutate(action);
   };
+  const needsPrefix = error && /GS1 company prefix/.test(errorMessage(error, ''));
+
+  // The window opens inside the click (so pop-up blockers allow it); the labels need the Bearer token, so they are fetched, then written in.
+  const printLabels = async () => {
+    const w = window.open('', '_blank');
+    if (!w) { showToast('Your browser blocked the pop-up. Allow pop-ups for this site, then print the carton labels again.', 'error'); return; }
+    w.document.write('<p style="font-family:sans-serif">Loading carton labels…</p>');
+    setPrinting(true);
+    try {
+      const { data } = await amazonAPI.getLabelsHtml(id);
+      w.document.open();
+      w.document.write(data);
+      w.document.close();
+      const print = () => { w.focus(); w.print(); };
+      if (w.document.readyState === 'complete') print(); else w.addEventListener('load', print, { once: true });
+    } catch (e) {
+      w.close();
+      showToast(errorMessage(e, 'Could not load the carton labels'), 'error');
+    } finally {
+      setPrinting(false);
+    }
+  };
 
   return (
     <div className="space-y-6">
@@ -146,19 +170,28 @@ function ShipmentBuilder({ id, canEdit, isAdmin, showToast, onBack, onOpenSettin
             <p className="text-[11px] text-slate-500">FC <b className="font-mono">{s.ship_to_party_id}</b> · POs {s.pos.map((p) => p.po_number).join(', ')} · created {dateTime(s.created_at)}</p>
           </div>
         </div>
-        {canEdit && (
-          <div className="flex flex-wrap gap-2">
+        <div className="flex flex-wrap gap-2">
+          {LABEL_STATUSES.includes(s.status) && (
+            <button onClick={printLabels} disabled={printing} className="flex items-center gap-1 px-3 py-2 text-xs font-bold bg-slate-900 text-white rounded-lg disabled:opacity-60"><Printer size={14} /> {printing ? 'Loading labels…' : 'Print carton labels'}</button>
+          )}
+          {canEdit && <>
             {s.status === 'ready' && (
               <button onClick={() => confirmMove('draft')} disabled={move.isPending} className="flex items-center gap-1 px-3 py-2 text-xs font-bold bg-white border rounded-lg disabled:opacity-60"><Undo2 size={14} /> Back to draft</button>
             )}
             {['draft', 'ready'].includes(s.status) && (
               <button onClick={() => confirmMove('cancel')} disabled={move.isPending} className="flex items-center gap-1 px-3 py-2 text-xs font-bold text-rose-700 bg-white border border-rose-200 rounded-lg disabled:opacity-60"><XCircle size={14} /> Cancel shipment</button>
             )}
-          </div>
-        )}
+          </>}
+        </div>
       </div>
 
       {error && <ErrorBox error={error} fallback="Request failed" />}
+      {needsPrefix && (
+        <p className="text-xs text-slate-600 flex flex-wrap items-center gap-2">
+          Carton labels need your GS1 company prefix.
+          {isAdmin ? <button onClick={onOpenSettings} className="font-bold underline">Open Amazon Settings →</button> : <span>Ask an administrator to set it in Amazon Settings.</span>}
+        </p>
+      )}
 
       <HeaderForm key={`header-${s.id}-${s.status}`} shipment={s} editable={canEdit && ['draft', 'ready'].includes(s.status)} showToast={showToast} onSaved={applySaved} />
 
@@ -344,6 +377,8 @@ function CartonPlan({ shipment: s, editable, suggestions, isAdmin, showToast, on
           <div key={c.key} className="border rounded-xl p-3 space-y-2">
             <div className="flex flex-wrap items-end gap-2">
               <span className="text-xs font-black text-slate-700 mr-2 self-center">Carton {ci + 1}</span>
+              {/* Unsaved edits can renumber cartons, so the saved SSCC shows only while the plan matches the server. */}
+              {!dirty && s.cartons[ci]?.sscc && <span className="text-xs font-mono text-slate-600 self-center mr-2" title="SSCC (carton label number)">(00) {s.cartons[ci].sscc}</span>}
               {[['weight_kg', 'Weight kg', '0.001'], ['length_cm', 'L cm', '0.1'], ['width_cm', 'W cm', '0.1'], ['height_cm', 'H cm', '0.1']].map(([f, label, step]) => (
                 <label key={f} className="text-[10px] font-bold uppercase text-slate-500">
                   {label}

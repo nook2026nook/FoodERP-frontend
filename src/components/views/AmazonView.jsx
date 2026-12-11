@@ -86,14 +86,20 @@ function SettingsForm({ data, showToast }) {
   const [days, setDays] = useState(str(data.default_shelf_life_days));
   const [shipFrom, setShipFrom] = useState(str(data.ship_from));
   const [recipeDays, setRecipeDays] = useState(() => Object.fromEntries(data.recipes.map((r) => [r.id, str(r.shelf_life_days)])));
+  const [prefix, setPrefix] = useState(str(data.gs1_company_prefix));
+  const [extDigit, setExtDigit] = useState(str(data.sscc_extension_digit ?? 0));
+  const prefixError = prefix.trim() && !/^\d{7,10}$/.test(prefix.trim()) ? 'Digits only, 7 to 10 of them' : null;
   const changedRecipes = data.recipes.filter((r) => recipeDays[r.id] !== str(r.shelf_life_days));
-  const dirty = days !== str(data.default_shelf_life_days) || shipFrom !== str(data.ship_from) || changedRecipes.length > 0;
+  const dirty = days !== str(data.default_shelf_life_days) || shipFrom !== str(data.ship_from) || changedRecipes.length > 0
+    || prefix.trim() !== str(data.gs1_company_prefix) || extDigit !== str(data.sscc_extension_digit ?? 0);
   const toDays = (v) => (v === '' ? null : Number(v));
 
   const save = useMutation({
     mutationFn: () => amazonAPI.saveSettings({
       default_shelf_life_days: toDays(days),
       ship_from: shipFrom.trim() || null,
+      gs1_company_prefix: prefix.trim() || null,
+      sscc_extension_digit: Number(extDigit),
       recipes: changedRecipes.map((r) => ({ id: r.id, shelf_life_days: toDays(recipeDays[r.id]) }))
     }).then((r) => r.data),
     onSuccess: (saved) => {
@@ -107,7 +113,7 @@ function SettingsForm({ data, showToast }) {
 
   return (
     <Card title="Shipment Settings" actions={
-      <button onClick={() => save.mutate()} disabled={!dirty || save.isPending} className="flex items-center gap-1 px-3 py-2 text-xs font-bold bg-slate-900 text-white rounded-lg disabled:opacity-40">
+      <button onClick={() => save.mutate()} disabled={!dirty || !!prefixError || save.isPending} className="flex items-center gap-1 px-3 py-2 text-xs font-bold bg-slate-900 text-white rounded-lg disabled:opacity-40">
         <Save size={14} /> {save.isPending ? 'Saving…' : 'Save settings'}
       </button>
     }>
@@ -118,6 +124,19 @@ function SettingsForm({ data, showToast }) {
         </Field>
         <Field label="Ship-from address (default for new shipments)" htmlFor="amz-ship-from" className="sm:col-span-2">
           <input id="amz-ship-from" maxLength={1000} value={shipFrom} onChange={(e) => setShipFrom(e.target.value)} className={inputClass} />
+        </Field>
+        <Field label="GS1 company prefix" htmlFor="amz-gs1-prefix">
+          <input id="amz-gs1-prefix" inputMode="numeric" maxLength={10} value={prefix} onChange={(e) => setPrefix(e.target.value)} placeholder="Not set"
+            aria-invalid={!!prefixError} aria-describedby="amz-gs1-help" className={`${inputClass} font-mono ${prefixError ? '!border-rose-400' : ''}`} />
+          <span id="amz-gs1-help" className={`block text-[10px] mt-0.5 ${prefixError ? 'font-bold text-rose-700' : 'text-slate-500'}`}>
+            {prefixError || 'The first digits of your UPC barcodes, from GS1. Needed to mark shipments ready.'}
+          </span>
+        </Field>
+        <Field label="SSCC extension digit" htmlFor="amz-sscc-ext">
+          <select id="amz-sscc-ext" value={extDigit} onChange={(e) => setExtDigit(e.target.value)} className={inputClass}>
+            {[...Array(10).keys()].map((d) => <option key={d} value={String(d)}>{d}</option>)}
+          </select>
+          <span className="block text-[10px] mt-0.5 text-slate-500">First digit of every carton number (SSCC). Leave 0 unless GS1 told you otherwise.</span>
         </Field>
       </div>
       <div className="overflow-x-auto">
