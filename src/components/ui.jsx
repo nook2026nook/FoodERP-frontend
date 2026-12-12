@@ -88,3 +88,8 @@ export function downloadCsv(filename, rows) {
 
 // Local calendar date as YYYY-MM-DD (toISOString would give the UTC date).
 export const todayIso = () => new Date().toLocaleDateString('en-CA');
+/** Best before date, the client's rule (same as backend utils/bestBefore.js): the 27th of the production month, one year later. */
+export const bestBeforeFor = (productionDate) => {
+  const m = /^(\d{4})-(\d{2})/.exec(String(productionDate || ''));
+  return m ? `${Number(m[1]) + 1}-${m[2]}-27` : '';
+};

@@ -158,13 +158,14 @@ export default function ReadyToShipView({ currentUserRole, showToast }) {
                         <td colSpan={5} className="px-6 py-3">
                           <table className="w-full text-xs">
                             <thead className="text-[10px] uppercase text-slate-500">
-                              <tr><th className="text-left py-1">Batch</th><th className="text-left">Produced</th><th className="text-left">Format</th><th className="text-left">Status</th><th className="text-right">Boxes</th><th className="text-right">Loose bags</th>{(canOpenBoxes || canSetStock) && <th />}</tr>
+                              <tr><th className="text-left py-1">Batch</th><th className="text-left">Produced</th><th className="text-left">Best before</th><th className="text-left">Format</th><th className="text-left">Status</th><th className="text-right">Boxes</th><th className="text-right">Loose bags</th>{(canOpenBoxes || canSetStock) && <th />}</tr>
                             </thead>
                             <tbody>
                               {productBatches.map((b) => (
                                 <tr key={`${b.batch_id}-${b.format}`} className="border-t border-slate-200">
                                   <td className="py-1.5 font-mono font-bold">{b.batch_number}</td>
                                   <td>{b.production_date}</td>
+                                  <td>{b.best_before_date || '—'}</td>
                                   <td>{b.format}</td>
                                   <td><StatusPill status={b.status} /></td>
                                   {counting?.key === `${b.batch_id}-${b.format}` ? (

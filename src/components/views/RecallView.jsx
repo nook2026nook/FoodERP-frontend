@@ -61,13 +61,16 @@ function RecallDossier({ showToast }) {
       []
     ];
     if (d.mode === 'batch') {
+      rows.push(['PRODUCTION ITEMS'], ['Batch', 'Recipe', 'Produced', 'Best before', 'Status']);
+      d.batches.forEach((b) => rows.push([b.batch_number, b.recipe_name, b.production_date, b.best_before_date, b.status]));
+      rows.push([]);
       rows.push(['UPSTREAM INGREDIENT & PACKAGING LOTS'], ['Stage', 'Lot', 'Item', 'Quantity', 'Unit', 'Supplier', 'PO', 'Received', 'Expiry']);
       d.upstream_lots.forEach((l) => rows.push([l.stage, l.lot_number, l.item_name, Number(l.quantity), unit(l.unit_type), l.supplier_name, l.po_number, l.received_at, l.expiry_date]));
     } else {
       rows.push(['LOT'], ['Lot', 'Item', 'Supplier', 'PO', 'Received', 'Expiry', 'Received qty', 'Remaining']);
       d.lots.forEach((l) => rows.push([l.lot_number, l.item_name, l.supplier_name, l.po_number, l.received_at, l.expiry_date, Number(l.total_quantity), Number(l.remaining_quantity)]));
-      rows.push([], ['AFFECTED BATCHES'], ['Batch', 'Recipe', 'Produced', 'Status']);
-      d.batches.forEach((b) => rows.push([b.batch_number, b.recipe_name, b.production_date, b.status]));
+      rows.push([], ['AFFECTED BATCHES'], ['Batch', 'Recipe', 'Produced', 'Best before', 'Status']);
+      d.batches.forEach((b) => rows.push([b.batch_number, b.recipe_name, b.production_date, b.best_before_date, b.status]));
     }
     rows.push([], ['DOWNSTREAM CUSTOMERS'], ['Shipped', 'Customer', 'Invoice', 'QuickBooks invoice', 'Batch', 'Product', 'Boxes', 'Bags']);
     d.shipments.forEach((s) => rows.push([s.shipped_at, s.customer_name, s.invoice_number, s.qbo_invoice_id, s.batch_number, s.product_description, s.boxes, s.bags]));
@@ -133,6 +136,7 @@ function RecallDossier({ showToast }) {
                     <div key={batch.id} className="flex flex-wrap gap-x-6 gap-y-1 text-xs">
                       <span><b>{batch.batch_number}</b> · {batch.recipe_name}</span>
                       <span>Produced {batch.production_date}</span>
+                      <span>Best before {batch.best_before_date || '—'}</span>
                       <span>{Number(batch.bins_count)} bins</span>
                       <StatusPill status={batch.status} />
                     </div>
@@ -181,13 +185,14 @@ function RecallDossier({ showToast }) {
               </Card>
               <Card title={`Batches that used this lot (${dossier.batches.length})`}>
                 <Table
-                  head={['Batch', 'Recipe', 'Produced', 'Status', 'Used']}
+                  head={['Batch', 'Recipe', 'Produced', 'Best before', 'Status', 'Used']}
                   empty="This lot has not been used in production."
                   rows={dossier.batches.map((b) => (
                     <tr key={b.id}>
                       <td className="px-6 py-2 font-mono font-bold">{b.batch_number}</td>
                       <td className="px-6 py-2">{b.recipe_name}</td>
                       <td className="px-6 py-2">{b.production_date}</td>
+                      <td className="px-6 py-2">{b.best_before_date || '—'}</td>
                       <td className="px-6 py-2"><StatusPill status={b.status} /></td>
                       <td className="px-6 py-2 tabular-nums">
                         {b.lot_usage.map((u) => {
@@ -420,7 +425,7 @@ function TraceabilityTable({ showToast }) {
                           <div>
                             <span className="inline-block font-mono font-black text-xs px-2 py-0.5 rounded bg-amber-100 text-amber-900 border border-amber-200">#{r.batch.batch_number}</span>
                             <div className="text-[11px] font-semibold text-slate-700 mt-0.5">{r.batch.recipe_name}</div>
-                            <div className="text-[10px] text-slate-400">Prod Date: {dateOnly(r.batch.production_date)}</div>
+                            <div className="text-[10px] text-slate-400">Prod Date: {dateOnly(r.batch.production_date)} &bull; BBD: {dateOnly(r.batch.best_before_date) || '—'}</div>
                           </div>
                         ) : <span className="text-slate-400 italic text-[11px]">Not used in any batch</span>}
                       </td>

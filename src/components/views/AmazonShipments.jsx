@@ -43,7 +43,7 @@ const fromServer = (cartons) => cartons.map((c) => ({
   items: c.items.map((l) => emptyLine({
     po_item_id: l.po_item_id, batch_id: l.batch_id, quantity: String(l.quantity),
     manual_expiry: l.expiry_source === 'manual' ? l.expiry_date : '',
-    saved_lot: l.lot_number, saved_expiry: l.expiry_source === 'shelf_life' ? l.expiry_date : null
+    saved_lot: l.lot_number, saved_expiry: l.expiry_source !== 'manual' ? l.expiry_date : null
   }))
 }));
 const toPayload = (cartons) => cartons.map((c, n) => ({
@@ -208,10 +208,8 @@ function ShipmentBuilder({ id, canEdit, isAdmin, showToast, onBack, onOpenSettin
         shipment={s}
         editable={canEdit && draft}
         suggestions={suggestions}
-        isAdmin={isAdmin}
         showToast={showToast}
         onSaved={applySaved}
-        onOpenSettings={onOpenSettings}
         onReady={() => confirmMove('ready')}
         moving={move.isPending}
       />
@@ -222,7 +220,8 @@ function ShipmentBuilder({ id, canEdit, isAdmin, showToast, onBack, onOpenSettin
 function HeaderForm({ shipment: s, editable, showToast, onSaved }) {
   const initial = {
     requested_pickup_date: s.requested_pickup_date || '', mode: s.mode, carrier: str(s.carrier), arn: str(s.arn),
-    total_weight_kg: str(s.total_weight_kg), total_volume: str(s.total_volume), ship_from: str(s.ship_from), notes: str(s.notes)
+    total_weight_kg: str(s.total_weight_kg), total_volume: str(s.total_volume), ship_from: str(s.ship_from), notes: str(s.notes),
+    invoice_number: str(s.invoice_number), estimated_weight_lbs: str(s.estimated_weight_lbs)
   };
   const [form, setForm] = useState(initial);
   const [error, setError] = useState(null);
@@ -233,7 +232,8 @@ function HeaderForm({ shipment: s, editable, showToast, onSaved }) {
       requested_pickup_date: form.requested_pickup_date || null, mode: form.mode,
       carrier: form.carrier.trim() || null, arn: form.arn.trim() || null,
       total_weight_kg: num(form.total_weight_kg), total_volume: num(form.total_volume),
-      ship_from: form.ship_from.trim() || null, notes: form.notes.trim() || null
+      ship_from: form.ship_from.trim() || null, notes: form.notes.trim() || null,
+      invoice_number: form.invoice_number.trim() || null, estimated_weight_lbs: num(form.estimated_weight_lbs)
     }).then((r) => r.data),
     onSuccess: (data) => { setError(null); onSaved(data); showToast('Shipment details saved'); },
     onError: (e) => { setError(e); showToast(errorMessage(e, 'Could not save the shipment details'), 'error'); }
@@ -257,6 +257,21 @@ function HeaderForm({ shipment: s, editable, showToast, onSaved }) {
         <Field label="Total weight (kg)" htmlFor="as-weight"><input id="as-weight" type="number" min={0} step="0.001" value={form.total_weight_kg} onChange={set('total_weight_kg')} placeholder={s.totals.weight_kg ? `Cartons: ${fmt(s.totals.weight_kg, 1)}` : ''} className={inputClass} /></Field>
         <Field label="Total volume (m³)" htmlFor="as-volume"><input id="as-volume" type="number" min={0} step="0.0001" value={form.total_volume} onChange={set('total_volume')} className={inputClass} /></Field>
         <Field label="Ship from" htmlFor="as-from" className="col-span-2"><input id="as-from" maxLength={1000} value={form.ship_from} onChange={set('ship_from')} className={inputClass} /></Field>
+        <Field label="Invoice # (QuickBooks)" htmlFor="as-invoice">
+          <input id="as-invoice" maxLength={100} value={form.invoice_number} onChange={set('invoice_number')} placeholder="e.g. 1529" aria-describedby="as-invoice-help" className={`${inputClass} font-mono`} />
+          <span id="as-invoice-help" className="block text-[10px] mt-0.5 text-slate-500">Shown in Amazon as Shipment reference ID/BOL</span>
+        </Field>
+        <Field label="Estimated weight (lbs)" htmlFor="as-est-weight">
+          <input id="as-est-weight" type="number" min={0} step="0.01" value={form.estimated_weight_lbs} onChange={set('estimated_weight_lbs')} aria-describedby="as-est-help" className={inputClass} />
+          <span id="as-est-help" className="mt-0.5 flex flex-wrap items-center gap-1 text-[10px] text-slate-500">
+            {editable && s.net_weight_lbs_estimate > 0 && (
+              <button type="button" onClick={() => setForm((f) => ({ ...f, estimated_weight_lbs: String(s.net_weight_lbs_estimate) }))} className="font-bold text-slate-700 underline">
+                Use estimate ({fmt(s.net_weight_lbs_estimate, 2)} lbs)
+              </button>
+            )}
+            <span>product weight only — add carton weight</span>
+          </span>
+        </Field>
         <Field label="Notes" htmlFor="as-notes" className="col-span-2 sm:col-span-4"><input id="as-notes" maxLength={2000} value={form.notes} onChange={set('notes')} className={inputClass} /></Field>
       </fieldset>
       {error && <ErrorBox error={error} fallback="Could not save the shipment details" />}
@@ -264,7 +279,7 @@ function HeaderForm({ shipment: s, editable, showToast, onSaved }) {
   );
 }
 
-function CartonPlan({ shipment: s, editable, suggestions, isAdmin, showToast, onSaved, onOpenSettings, onReady, moving }) {
+function CartonPlan({ shipment: s, editable, suggestions, showToast, onSaved, onReady, moving }) {
   const [cartons, setCartons] = useState(() => (s.cartons.length || !editable ? fromServer(s.cartons) : [emptyCarton()]));
   const [dirty, setDirty] = useState(false);
   const [error, setError] = useState(null);
@@ -375,8 +390,7 @@ function CartonPlan({ shipment: s, editable, suggestions, isAdmin, showToast, on
         {suggestions.isError && <ErrorBox error={suggestions.error} fallback="Could not load batch suggestions" />}
         {missingExpiry && (
           <div className="text-xs text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2 flex flex-wrap items-center gap-2">
-            <AlertTriangle size={14} /> Some lines have no expiry date: set a shelf life for the recipe (or a default), or type the expiry on the line. The shipment can't be marked ready without it.
-            {isAdmin ? <button onClick={onOpenSettings} className="font-bold underline">Open Settings →</button> : <span>Ask an administrator to set the shelf life.</span>}
+            <AlertTriangle size={14} /> Some lines have no expiry date: their batch has no best before date. Set it on the batch in Production (Baking), or type the expiry on the line. The shipment can't be marked ready without it.
           </div>
         )}
         {cartons.length === 0 && <p className="text-xs text-slate-500">No cartons.</p>}
@@ -429,7 +443,7 @@ function CartonPlan({ shipment: s, editable, suggestions, isAdmin, showToast, on
                             {l.batch_id && !batches.some((b) => b.batch_id === l.batch_id) && <option value={l.batch_id}>{l.saved_lot || 'Saved batch'} (no stock listed)</option>}
                             {batches.map((b) => (
                               <option key={b.batch_id} value={b.batch_id}>
-                                {b.batch_number} · made {day(b.production_date)} · {b.available_qty} avail · exp {b.expiry_date ? day(b.expiry_date) : 'not set'}
+                                {b.batch_number} · made {day(b.production_date)} · BBD {b.expiry_date ? day(b.expiry_date) : 'not set'} · {b.available_qty} avail
                               </option>
                             ))}
                           </select>
@@ -443,7 +457,7 @@ function CartonPlan({ shipment: s, editable, suggestions, isAdmin, showToast, on
                       <td className="py-1.5 pr-2 font-mono font-bold">{lotOf(l) || '—'}</td>
                       <td className="py-1.5 pr-2 whitespace-nowrap">
                         {expiry
-                          ? <>{day(expiry)} <span className="text-[10px] text-slate-500">{l.manual_expiry ? 'manual' : 'shelf life'}</span></>
+                          ? <>{day(expiry)} <span className="text-[10px] text-slate-500">{l.manual_expiry ? 'manual' : 'best before'}</span></>
                           : lineComplete(l) ? <span className="font-bold text-amber-700 inline-flex items-center gap-1"><AlertTriangle size={12} /> Missing</span> : '—'}
                       </td>
                       <td className="py-1.5 pr-2">

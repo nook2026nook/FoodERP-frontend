@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Trash2, Pencil, ShieldCheck, ShieldAlert, Ban } from 'lucide-react';
 import { batchesAPI, recipesAPI, errorMessage } from '../../api/client';
-import { Field, StatusPill, inputClass, fmt, money, qty, todayIso, useDebounced } from '../ui';
+import { Field, StatusPill, inputClass, fmt, money, qty, todayIso, useDebounced, bestBeforeFor } from '../ui';
 import Icon from '../Icon';
 import ExportDropdownMenu, { downloadCSV, todayStamp, usePageExport } from '../PageExport';
 
@@ -275,6 +275,8 @@ function SplitEditor({ requirement, rows, onChange, disabled }) {
 
 const employeesFor = (values = []) => [...values.slice(0, 4), '', '', '', ''].slice(0, 4);
 
+const dateOnly = (v) => (v ? String(v).slice(0, 10) : '');
+
 function splitsFromAllocations(allocations = []) {
   return allocations.reduce((result, allocation) => {
     const rows = result[allocation.item_id] || [];
@@ -404,6 +406,12 @@ function BakingRunEditor({ row, recipes, selectedRecipeIds, canEdit, onChange, o
 function BakingScreen({ prefill, recipes, canEdit, showToast, onSaved }) {
   const [batchNumber, setBatchNumber] = useState(prefill?.batch_number || '');
   const [productionDate, setProductionDate] = useState(prefill?.production_date || todayIso());
+  const typedRun = prefill?.runs?.find((run) => run.best_before_manual);
+  const [bbdManual, setBbdManual] = useState(Boolean(typedRun));
+  const [bbdTyped, setBbdTyped] = useState(typedRun ? String(typedRun.best_before_date).slice(0, 10) : '');
+  const bestBefore = bbdManual ? bbdTyped : bestBeforeFor(productionDate);
+  // Typed date = override; null = the rule (also resets a date typed earlier).
+  const bestBeforePayload = bbdManual && bbdTyped ? bbdTyped : null;
   const [employees, setEmployees] = useState(() => employeesFor(prefill?.baking_employees || []));
   const [runs, setRuns] = useState(() => prefill?.runs?.length
     ? prefill.runs.map(bakingRunFrom)
@@ -443,6 +451,7 @@ function BakingScreen({ prefill, recipes, canEdit, showToast, onSaved }) {
         batch_number: batchNumber.trim(),
         original_batch_number: prefill?.batch_number,
         production_date: productionDate,
+        best_before_date: bestBeforePayload,
         baking_employees: validEmployees,
         runs: runs.map((run) => ({
           id: run.id,
@@ -472,6 +481,7 @@ function BakingScreen({ prefill, recipes, canEdit, showToast, onSaved }) {
         batch_number: batchNumber.trim(),
         recipe_id: runs[0].recipe_id,
         production_date: productionDate,
+        best_before_date: bestBeforePayload,
         bins_count: binsCount,
         scale_basis: runs[0].scale_basis || recipes.find((recipe) => recipe.id === runs[0].recipe_id)?.scale_basis || 'batch'
       });
@@ -493,7 +503,7 @@ function BakingScreen({ prefill, recipes, canEdit, showToast, onSaved }) {
         {prefill && <button type="button" onClick={() => onSaved(null, false)} className="rounded-lg bg-white px-3 py-1 text-xs font-bold text-amber-900">{prefill.transferred ? 'Discard plan' : 'Cancel edit'}</button>}
       </div>
       <div className="space-y-4 border-b border-amber-200 bg-amber-50/70 p-5">
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
           <Field label="Batch # *" htmlFor="bk-number">
             <div className="flex gap-2">
               <input id="bk-number" value={batchNumber} onChange={(e) => setBatchNumber(e.target.value)} className={`${inputClass} font-mono font-bold`} maxLength={100} disabled={!canEdit} required />
@@ -502,6 +512,15 @@ function BakingScreen({ prefill, recipes, canEdit, showToast, onSaved }) {
           </Field>
           <Field label="Production date *" htmlFor="bk-date">
             <input id="bk-date" type="date" value={productionDate} onChange={(e) => setProductionDate(e.target.value)} className={inputClass} disabled={!canEdit} required />
+          </Field>
+          <Field label={<>Best before date {bbdManual && <span className="ml-1 rounded bg-amber-200 px-1.5 py-0.5 text-[9px] font-black normal-case text-amber-900">manual</span>}</>} htmlFor="bk-bbd">
+            <input id="bk-bbd" type="date" value={bestBefore} disabled={!canEdit} className={inputClass} aria-describedby="bk-bbd-help"
+              onChange={(e) => { setBbdTyped(e.target.value); setBbdManual(Boolean(e.target.value)); }} />
+            <span id="bk-bbd-help" className="mt-1 flex flex-wrap gap-2 text-[10px] text-amber-900">
+              {bbdManual
+                ? <>Typed in; rule would give {bestBeforeFor(productionDate) || '—'}. {canEdit && <button type="button" onClick={() => { setBbdManual(false); setBbdTyped(''); }} className="font-bold underline">Reset to rule</button>}</>
+                : 'The 27th of the production month, one year later.'}
+            </span>
           </Field>
         </div>
         <div>
@@ -789,6 +808,12 @@ function PackagingScreen({ batches, batchNumber, setBatchNumber, canEdit, showTo
           <Field label="Packaging date *" htmlFor="pk-date">
             <input id="pk-date" type="date" value={packagingDate} onChange={(e) => setPackagingDate(e.target.value)} className={inputClass} disabled={!canEdit} required />
           </Field>
+          {selectedGroup && (
+            <Field label="Best before date (from Baking)" htmlFor="pk-bbd">
+              <input id="pk-bbd" readOnly value={[...new Set(selectedGroup.rows.map((run) => dateOnly(run.best_before_date)))].join(', ') || '—'}
+                className={`${inputClass} bg-slate-50 font-mono`} />
+            </Field>
+          )}
         </div>
         <div>
           <label className="mb-1.5 block text-xs font-extrabold uppercase text-blue-950">Employees who worked on packaging *</label>
@@ -851,17 +876,17 @@ function BatchLog({ batches, canEdit, canQuality, onEditBaking, onPackaging, onS
     const term = searchTerm.toLowerCase().trim();
     if (!term) return batches;
     return batches.filter((b) => [
-      b.batch_number, b.production_date, b.recipe_name, b.status, Number(b.bins_count), Number(b.bins_count) / 2
+      b.batch_number, b.production_date, b.best_before_date, b.recipe_name, b.status, Number(b.bins_count), Number(b.bins_count) / 2
     ].some((v) => String(v ?? '').toLowerCase().includes(term)));
   }, [batches, searchTerm]);
 
   const exportCSV = () => {
     const rows = [[
-      'Batch Number', 'Production Date', 'Formulation', 'Bins Count', 'Batches Count', '575g Boxes', '575g Bags', '312g Boxes', '312g Bags',
+      'Batch Number', 'Production Date', 'Best Before Date', 'Formulation', 'Bins Count', 'Batches Count', '575g Boxes', '575g Bags', '312g Boxes', '312g Bags',
       'Gross Material Cost ($)', 'Packaging Cost ($)', 'Gross Production Cost ($)', 'Less Wastage Cost ($)', 'Net Production Cost ($)', 'Status'
     ]];
     filtered.forEach((b) => rows.push([
-      b.batch_number, String(b.production_date).slice(0, 10), b.recipe_name, Number(b.bins_count), Number(b.bins_count) / 2,
+      b.batch_number, String(b.production_date).slice(0, 10), dateOnly(b.best_before_date), b.recipe_name, Number(b.bins_count), Number(b.bins_count) / 2,
       b.boxes_575g ?? 0, b.bags_575g ?? 0, b.boxes_312g ?? 0, b.bags_312g ?? 0,
       Number(b.gross_material_cost || 0).toFixed(2), Number(b.packaging_cost || 0).toFixed(2), Number(b.gross_production_cost || 0).toFixed(2),
       Number(b.wastage_cost || 0).toFixed(2), Number(b.net_production_cost || 0).toFixed(2), b.status
@@ -921,6 +946,7 @@ function BatchLog({ batches, canEdit, canQuality, onEditBaking, onPackaging, onS
                 <td className="px-4 py-3">
                   <div className="font-mono font-bold text-slate-900">{b.batch_number}</div>
                   <div className="text-[10px] text-slate-400">{String(b.production_date).slice(0, 10)}</div>
+                  <div className="text-[10px] text-slate-500">BBD {dateOnly(b.best_before_date) || '—'}{b.best_before_manual ? ' (manual)' : ''}</div>
                   {batchGroup.length > 1 && <div className="text-[10px] font-bold text-amber-700">{batchGroup.length} formulations in batch</div>}
                 </td>
                 <td className="px-4 py-3 font-semibold text-slate-800">{b.recipe_name}</td>

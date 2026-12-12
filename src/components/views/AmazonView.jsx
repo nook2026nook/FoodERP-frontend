@@ -83,9 +83,7 @@ function AmazonSettings({ showToast }) {
 function SettingsForm({ data, showToast }) {
   const qc = useQueryClient();
   const str = (v) => (v == null ? '' : String(v));
-  const [days, setDays] = useState(str(data.default_shelf_life_days));
   const [shipFrom, setShipFrom] = useState(str(data.ship_from));
-  const [recipeDays, setRecipeDays] = useState(() => Object.fromEntries(data.recipes.map((r) => [r.id, str(r.shelf_life_days)])));
   const [prefix, setPrefix] = useState(str(data.gs1_company_prefix));
   const [extDigit, setExtDigit] = useState(str(data.sscc_extension_digit ?? 0));
   const prefixError = prefix.trim() && !/^\d{7,10}$/.test(prefix.trim()) ? 'Digits only, 7 to 10 of them' : null;
@@ -95,26 +93,22 @@ function SettingsForm({ data, showToast }) {
   const shipFromPartyError = partyError(shipFromParty);
   const sellingPartyError = partyError(sellingParty);
   const poParties = data.po_selling_party_ids || [];
-  const changedRecipes = data.recipes.filter((r) => recipeDays[r.id] !== str(r.shelf_life_days));
-  const dirty = days !== str(data.default_shelf_life_days) || shipFrom !== str(data.ship_from) || changedRecipes.length > 0
+  const dirty = shipFrom !== str(data.ship_from)
     || prefix.trim() !== str(data.gs1_company_prefix) || extDigit !== str(data.sscc_extension_digit ?? 0)
     || shipFromParty.trim() !== str(data.amazon_ship_from_party_id) || sellingParty.trim() !== str(data.amazon_selling_party_id);
   const invalid = Boolean(prefixError || shipFromPartyError || sellingPartyError);
-  const toDays = (v) => (v === '' ? null : Number(v));
 
   const save = useMutation({
     mutationFn: () => amazonAPI.saveSettings({
-      default_shelf_life_days: toDays(days),
       ship_from: shipFrom.trim() || null,
       gs1_company_prefix: prefix.trim() || null,
       sscc_extension_digit: Number(extDigit),
       amazon_ship_from_party_id: shipFromParty.trim() || null,
-      amazon_selling_party_id: sellingParty.trim() || null,
-      recipes: changedRecipes.map((r) => ({ id: r.id, shelf_life_days: toDays(recipeDays[r.id]) }))
+      amazon_selling_party_id: sellingParty.trim() || null
     }).then((r) => r.data),
     onSuccess: (saved) => {
       qc.setQueryData(['amazon', 'settings'], saved);
-      // Expiry suggestions depend on shelf life.
+      // The ASN preview depends on these settings.
       qc.invalidateQueries({ queryKey: ['amazon', 'shipment'] });
       showToast('Amazon settings saved');
     },
@@ -127,12 +121,9 @@ function SettingsForm({ data, showToast }) {
         <Save size={14} /> {save.isPending ? 'Saving…' : 'Save settings'}
       </button>
     }>
-      <p className="text-xs text-slate-500">Expiry on Amazon cartons = the batch's production date + the recipe's shelf life, or the default below when the recipe has none. With neither, a shipment can't be marked ready unless the expiry is typed on the carton line.</p>
+      <p className="text-xs text-slate-500">Expiry on Amazon cartons is the batch's best before date (set at Baking), unless typed on the carton line.</p>
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-        <Field label="Default shelf life (days)" htmlFor="amz-default-days">
-          <input id="amz-default-days" type="number" min={1} max={3650} step={1} value={days} onChange={(e) => setDays(e.target.value)} placeholder="Not set" className={inputClass} />
-        </Field>
-        <Field label="Ship-from address (default for new shipments)" htmlFor="amz-ship-from" className="sm:col-span-2">
+        <Field label="Ship-from address (default for new shipments)" htmlFor="amz-ship-from" className="sm:col-span-3">
           <input id="amz-ship-from" maxLength={1000} value={shipFrom} onChange={(e) => setShipFrom(e.target.value)} className={inputClass} />
         </Field>
         <Field label="GS1 company prefix" htmlFor="amz-gs1-prefix">
@@ -163,26 +154,6 @@ function SettingsForm({ data, showToast }) {
             {sellingPartyError || (poParties.length ? `Empty: taken from the POs (${poParties.join(', ')}).` : 'Empty: taken from the POs.')}
           </span>
         </Field>
-      </div>
-      <div className="overflow-x-auto">
-        <table className="w-full text-left text-xs">
-          <thead className="bg-slate-50 text-slate-500 font-bold uppercase border-y">
-            <tr><th className="px-3 py-2">Recipe</th><th className="px-3 py-2 w-48">Shelf life (days)</th></tr>
-          </thead>
-          <tbody className="divide-y">
-            {data.recipes.map((r) => (
-              <tr key={r.id}>
-                <td className="px-3 py-2 font-bold">{r.name}</td>
-                <td className="px-3 py-1.5">
-                  <input aria-label={`Shelf life for ${r.name}`} type="number" min={1} max={3650} step={1} value={recipeDays[r.id]}
-                    onChange={(e) => setRecipeDays((d) => ({ ...d, [r.id]: e.target.value }))}
-                    placeholder={days ? `Default (${days})` : 'Not set'} className={`${inputClass} !w-36`} />
-                </td>
-              </tr>
-            ))}
-            {data.recipes.length === 0 && <tr><td colSpan={2} className="px-3 py-6 text-center text-slate-400">No recipes yet.</td></tr>}
-          </tbody>
-        </table>
       </div>
     </Card>
   );
