@@ -208,6 +208,8 @@ export const amazonAPI = {
   updateShipment: (id, data) => api.put(`/amazon/shipments/${id}`, data),
   saveCartons: (id, cartons) => api.put(`/amazon/shipments/${id}/cartons`, { cartons }),
   getBatchSuggestions: (id) => api.get(`/amazon/shipments/${id}/batch-suggestions`),
+  autoPack: (id) => api.post(`/amazon/shipments/${id}/auto-pack`, {}),
+  saveTracking: (id, cartons) => api.put(`/amazon/shipments/${id}/tracking`, cartons),
   // action: 'ready' (deducts stock) | 'draft' | 'cancel'
   moveShipment: (id, action) => api.post(`/amazon/shipments/${id}/${action}`, {}),
   getAsnPreview: (id) => api.get(`/amazon/shipments/${id}/asn-preview`),

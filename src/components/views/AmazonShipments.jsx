@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
+import { addDays, format } from 'date-fns';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { AlertTriangle, ArrowLeft, Copy, PackageCheck, Plus, Printer, Save, Trash2, Undo2, Wand2, XCircle } from 'lucide-react';
+import { AlertTriangle, ArrowLeft, ClipboardPaste, Copy, PackageCheck, Plus, Printer, Save, Trash2, Truck, Undo2, Wand2, XCircle } from 'lucide-react';
 import { amazonAPI, errorMessage } from '../../api/client';
 import { Card, Field, fmt, inputClass } from '../ui';
 import { ErrorBox, EmptyState, Spinner, dateTime, day } from './amazonUi';
@@ -54,8 +55,14 @@ const toPayload = (cartons) => cartons.map((c, n) => ({
     ...(l.manual_expiry ? { expiry_date: l.manual_expiry } : {})
   }))
 }));
+// 'YYYY-MM-DD' + n days, read as a local date (no time-zone shift).
+const plusDays = (d, n) => (d && n != null ? format(addDays(new Date(`${d}T00:00:00`), n), 'yyyy-MM-dd') : '');
+// Same rules as the backend: spaces dropped, upper case.
+const cleanCode = (v) => v.replace(/\s+/g, '').toUpperCase();
+const TRACKING_RE = /^[A-Z0-9]{6,40}$/;
+const AMZNCC_RE = /^AMZNCC[A-Z0-9]{1,44}$/;
+const cartonContents = (c) => c.items.map((l) => `${l.vendor_sku || l.asin || 'item'} x${l.quantity}`).join(', ');
 const lineComplete = (l) => l.po_item_id && l.batch_id && Number.isInteger(Number(l.quantity)) && Number(l.quantity) > 0;
-const isBlankCarton = (c) => !c.weight_kg && !c.length_cm && !c.width_cm && !c.height_cm && c.items.every((l) => !l.po_item_id && !l.batch_id && !l.quantity);
 
 export default function ShipmentsTab({ canEdit, isAdmin, showToast, openId, onOpen, onOpenSettings }) {
   const list = useQuery({ queryKey: ['amazon', 'shipments'], queryFn: () => amazonAPI.getShipments().then((r) => r.data) });
@@ -201,6 +208,13 @@ function ShipmentBuilder({ id, canEdit, isAdmin, showToast, onBack, onOpenSettin
         <AsnPanel shipment={s} canEdit={canEdit} isAdmin={isAdmin} showToast={showToast} onSaved={applySaved} onOpenSettings={onOpenSettings} />
       )}
 
+      {LABEL_STATUSES.includes(s.status) && s.cartons.length > 0 && (
+        <CartonCodes
+          key={`codes-${s.status}-${s.cartons.map((c) => `${c.tracking_number}|${c.amazon_carton_id}`).join(',')}`}
+          shipment={s} editable={canEdit} showToast={showToast} onSaved={applySaved}
+        />
+      )}
+
       <HeaderForm key={`header-${s.id}-${s.status}`} shipment={s} editable={canEdit && ['draft', 'ready'].includes(s.status)} showToast={showToast} onSaved={applySaved} />
 
       <CartonPlan
@@ -221,14 +235,26 @@ function HeaderForm({ shipment: s, editable, showToast, onSaved }) {
   const initial = {
     requested_pickup_date: s.requested_pickup_date || '', mode: s.mode, carrier: str(s.carrier), arn: str(s.arn),
     total_weight_kg: str(s.total_weight_kg), total_volume: str(s.total_volume), ship_from: str(s.ship_from), notes: str(s.notes),
-    invoice_number: str(s.invoice_number), estimated_weight_lbs: str(s.estimated_weight_lbs)
+    invoice_number: str(s.invoice_number), estimated_weight_lbs: str(s.estimated_weight_lbs),
+    estimated_delivery_date: s.estimated_delivery_date || '', carrier_scac: s.carrier_scac || 'UPSN'
   };
   const [form, setForm] = useState(initial);
   const [error, setError] = useState(null);
   const dirty = Object.keys(initial).some((k) => initial[k] !== form[k]);
   const set = (field) => (e) => setForm((f) => ({ ...f, [field]: e.target.value }));
+  const days = s.fc_transit_days;
+  // The estimate follows the pickup date while it is empty or still pickup + transit days; a typed date stays.
+  const setPickup = (e) => {
+    const pickup = e.target.value;
+    setForm((f) => {
+      const follows = days != null && (!f.estimated_delivery_date || f.estimated_delivery_date === plusDays(f.requested_pickup_date, days));
+      return { ...f, requested_pickup_date: pickup, ...(follows ? { estimated_delivery_date: plusDays(pickup, days) } : {}) };
+    });
+  };
+  const scacError = /^[A-Za-z]{2,4}$/.test(form.carrier_scac.trim()) ? null : '2 to 4 letters (UPS: UPSN)';
   const save = useMutation({
     mutationFn: () => amazonAPI.updateShipment(s.id, {
+      estimated_delivery_date: form.estimated_delivery_date || null, carrier_scac: form.carrier_scac.trim().toUpperCase(),
       requested_pickup_date: form.requested_pickup_date || null, mode: form.mode,
       carrier: form.carrier.trim() || null, arn: form.arn.trim() || null,
       total_weight_kg: num(form.total_weight_kg), total_volume: num(form.total_volume),
@@ -241,12 +267,23 @@ function HeaderForm({ shipment: s, editable, showToast, onSaved }) {
 
   return (
     <Card title="Shipment details" actions={editable && (
-      <button onClick={() => save.mutate()} disabled={!dirty || save.isPending} className="flex items-center gap-1 px-3 py-2 text-xs font-bold bg-slate-900 text-white rounded-lg disabled:opacity-40">
+      <button onClick={() => save.mutate()} disabled={!dirty || Boolean(scacError) || save.isPending} className="flex items-center gap-1 px-3 py-2 text-xs font-bold bg-slate-900 text-white rounded-lg disabled:opacity-40">
         <Save size={14} /> {save.isPending ? 'Saving…' : 'Save details'}
       </button>
     )}>
       <fieldset disabled={!editable} className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-        <Field label="Requested pickup" htmlFor="as-pickup"><input id="as-pickup" type="date" value={form.requested_pickup_date} onChange={set('requested_pickup_date')} className={inputClass} /></Field>
+        <Field label="Requested pickup" htmlFor="as-pickup"><input id="as-pickup" type="date" value={form.requested_pickup_date} onChange={setPickup} className={inputClass} /></Field>
+        <Field label="Estimated delivery" htmlFor="as-delivery">
+          <input id="as-delivery" type="date" min={form.requested_pickup_date || undefined} value={form.estimated_delivery_date} onChange={set('estimated_delivery_date')} aria-describedby="as-delivery-help" className={inputClass} />
+          <span id="as-delivery-help" className="block text-[10px] mt-0.5 text-slate-500">
+            {days != null ? `FC ${s.ship_to_party_id}: ${days} day${days === 1 ? '' : 's'} after pickup` : `No transit days for FC ${s.ship_to_party_id} (Amazon Settings)`}
+          </span>
+        </Field>
+        <Field label="Carrier SCAC" htmlFor="as-scac">
+          <input id="as-scac" maxLength={4} value={form.carrier_scac} onChange={set('carrier_scac')} aria-invalid={!!scacError} aria-describedby="as-scac-help"
+            className={`${inputClass} font-mono uppercase ${scacError ? '!border-rose-400' : ''}`} />
+          <span id="as-scac-help" className={`block text-[10px] mt-0.5 ${scacError ? 'font-bold text-rose-700' : 'text-slate-500'}`}>{scacError || 'Carrier code sent in the ASN (UPS: UPSN)'}</span>
+        </Field>
         <Field label="Mode" htmlFor="as-mode">
           <select id="as-mode" value={form.mode} onChange={set('mode')} className={inputClass}>
             <option value="SP">Small parcel (SP)</option><option value="LTL">Less than truckload (LTL)</option>
@@ -314,37 +351,22 @@ function CartonPlan({ shipment: s, editable, suggestions, showToast, onSaved, on
     onError: (e) => { setError(e); showToast(errorMessage(e, 'Could not save the cartons'), 'error'); }
   });
 
-  // One new carton per PO item with quantity left, from the oldest suggested batches (FIFO).
-  const autoFill = () => {
-    const used = new Map();
-    for (const l of allLines) {
-      const k = `${l.po_item_id}|${l.batch_id}`;
-      used.set(k, (used.get(k) || 0) + (Number(l.quantity) || 0));
-    }
-    const added = [];
-    const short = [];
-    for (const i of s.items) {
-      if (!i.recipe_id) continue;
-      let need = remaining(i);
-      if (need <= 0) continue;
-      const lines = [];
-      for (const b of sugByItem.get(i.id)?.batches || []) {
-        if (need <= 0) break;
-        const take = Math.min(need, b.available_qty - (used.get(`${i.id}|${b.batch_id}`) || 0));
-        if (take > 0) {
-          lines.push(emptyLine({ po_item_id: i.id, batch_id: b.batch_id, quantity: String(take) }));
-          need -= take;
-        }
-      }
-      if (lines.length) added.push(emptyCarton(lines));
-      if (need > 0) short.push(`${i.vendor_sku || `item ${i.item_seq}`} (${need} short)`);
-    }
-    if (!added.length) {
-      showToast(short.length ? `No released stock for: ${short.join(', ')}` : 'Every mapped PO item is already planned', 'error');
-      return;
-    }
-    update((cs) => [...cs.filter((c) => !isBlankCarton(c)), ...added]);
-    showToast(`Added ${added.length} carton(s)${short.length ? `; not enough stock for ${short.join(', ')}` : ''}. Check them, then save.`, short.length ? 'error' : 'success');
+  const [packNotes, setPackNotes] = useState([]);
+  const autoPack = useMutation({
+    mutationFn: () => amazonAPI.autoPack(s.id).then((r) => r.data),
+    onSuccess: (data) => {
+      setError(null);
+      setCartons(fromServer(data.cartons));
+      setDirty(false);
+      setPackNotes(data.auto_pack?.notes || []);
+      onSaved(data);
+      showToast(`Packed ${data.cartons.length} carton(s)${data.auto_pack?.notes?.length ? ': see the notes' : ''}`);
+    },
+    onError: (e) => { setError(e); showToast(errorMessage(e, 'Could not auto pack'), 'error'); }
+  });
+  const confirmPack = () => {
+    if (!s.cartons.length && !dirty) { autoPack.mutate(); return; }
+    if (window.confirm('Auto pack replaces the current carton plan (including unsaved changes) with full cartons per SKU from the oldest batches. Continue?')) autoPack.mutate();
   };
 
   return (
@@ -383,11 +405,18 @@ function CartonPlan({ shipment: s, editable, suggestions, showToast, onSaved, on
 
       <Card title={`Cartons (${cartons.length})`} actions={editable && (
         <div className="flex flex-wrap gap-2">
-          <button onClick={autoFill} disabled={suggestions.isPending} className="flex items-center gap-1 px-3 py-2 text-xs font-bold bg-white border rounded-lg disabled:opacity-60"><Wand2 size={14} /> Auto-fill (FIFO)</button>
+          <button onClick={confirmPack} disabled={autoPack.isPending} title="One SKU per carton, full cartons of the SKU's units per carton, oldest batch first"
+            className="flex items-center gap-1 px-3 py-2 text-xs font-bold bg-white border rounded-lg disabled:opacity-60"><Wand2 size={14} /> {autoPack.isPending ? 'Packing…' : 'Auto pack (12 per box)'}</button>
           <button onClick={() => update((cs) => [...cs, emptyCarton()])} className="flex items-center gap-1 px-3 py-2 text-xs font-bold bg-white border rounded-lg"><Plus size={14} /> Add carton</button>
         </div>
       )}>
         {suggestions.isError && <ErrorBox error={suggestions.error} fallback="Could not load batch suggestions" />}
+        {packNotes.length > 0 && (
+          <div className="text-xs text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2 space-y-1">
+            <p className="font-bold flex items-center gap-1"><AlertTriangle size={14} /> Auto pack notes</p>
+            <ul className="list-disc pl-5 space-y-0.5">{packNotes.map((n) => <li key={n}>{n}</li>)}</ul>
+          </div>
+        )}
         {missingExpiry && (
           <div className="text-xs text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2 flex flex-wrap items-center gap-2">
             <AlertTriangle size={14} /> Some lines have no expiry date: their batch has no best before date. Set it on the batch in Production (Baking), or type the expiry on the line. The shipment can't be marked ready without it.
@@ -401,6 +430,8 @@ function CartonPlan({ shipment: s, editable, suggestions, showToast, onSaved, on
               <span className="text-xs font-black text-slate-700 mr-2 self-center">Carton {ci + 1}</span>
               {/* Unsaved edits can renumber cartons, so the saved SSCC shows only while the plan matches the server. */}
               {!dirty && s.cartons[ci]?.sscc && <span className="text-xs font-mono text-slate-600 self-center mr-2" title="SSCC (carton label number)">(00) {s.cartons[ci].sscc}</span>}
+              {!dirty && s.cartons[ci]?.amazon_carton_id && <span className="text-xs font-mono text-slate-600 self-center mr-2" title="Amazon carton ID">{s.cartons[ci].amazon_carton_id}</span>}
+              {!dirty && s.cartons[ci]?.tracking_number && <span className="text-xs font-mono text-slate-600 self-center mr-2 inline-flex items-center gap-1" title="Tracking number"><Truck size={12} /> {s.cartons[ci].tracking_number}</span>}
               {[['weight_kg', 'Weight kg', '0.001'], ['length_cm', 'L cm', '0.1'], ['width_cm', 'W cm', '0.1'], ['height_cm', 'H cm', '0.1']].map(([f, label, step]) => (
                 <label key={f} className="text-[10px] font-bold uppercase text-slate-500">
                   {label}
@@ -417,7 +448,7 @@ function CartonPlan({ shipment: s, editable, suggestions, showToast, onSaved, on
 
             <table className="w-full text-left text-xs">
               <thead className="text-slate-500 font-bold uppercase border-b">
-                <tr><th className="py-1 pr-2">PO item</th><th className="py-1 pr-2">Batch</th><th className="py-1 pr-2 w-20">Qty</th><th className="py-1 pr-2">Lot</th><th className="py-1 pr-2">Expiry</th><th className="py-1 pr-2">Manual expiry</th><th /></tr>
+                <tr><th className="py-1 pr-2">PO item</th><th className="py-1 pr-2">Product</th><th className="py-1 pr-2">Batch</th><th className="py-1 pr-2 w-20">Qty</th><th className="py-1 pr-2">Lot</th><th className="py-1 pr-2">Expiry (BBD)</th><th className="py-1 pr-2">Manual expiry</th><th /></tr>
               </thead>
               <tbody className="divide-y">
                 {c.items.map((l, li) => {
@@ -436,6 +467,7 @@ function CartonPlan({ shipment: s, editable, suggestions, showToast, onSaved, on
                           </select>
                         ) : <span className="font-mono">{item ? `${item.po_number} #${item.item_seq} · ${item.vendor_sku || item.asin}` : '—'}</span>}
                       </td>
+                      <td className="py-1.5 pr-2 whitespace-nowrap">{item?.recipe_id ? `${item.recipe_name} ${item.format}` : '—'}</td>
                       <td className="py-1.5 pr-2">
                         {editable ? (
                           <select aria-label="Batch" value={l.batch_id} disabled={!l.po_item_id} onChange={(e) => setLine(ci, li, { batch_id: e.target.value })} className={`${inputClass} !w-72 font-mono`}>
@@ -502,5 +534,106 @@ function CartonPlan({ shipment: s, editable, suggestions, showToast, onSaved, on
         {s.status === 'ready' && <p className="text-[11px] text-slate-500">Ready: stock is deducted and the cartons are locked. {s.asn_transaction_id ? 'An ASN was already sent, so the contents can no longer change.' : 'Move it back to draft to change them.'}</p>}
       </Card>
     </>
+  );
+}
+
+/** Tracking number (and, with AMZNCC, Amazon's carton ID) per carton, ready and later; saved in bulk. */
+function CartonCodes({ shipment: s, editable, showToast, onSaved }) {
+  const amzncc = s.carton_id_type === 'AMZNCC';
+  const initial = s.cartons.map((c) => ({ tracking: c.tracking_number || '', amazon: c.amazon_carton_id || '' }));
+  const [rows, setRows] = useState(initial);
+  const [pasting, setPasting] = useState(null); // 'tracking' | 'amazon'
+  const [pasteText, setPasteText] = useState('');
+  const [error, setError] = useState(null);
+  const total = s.cartons.length;
+  const fields = amzncc ? ['tracking', 'amazon'] : ['tracking'];
+
+  const errorOf = (field, n) => {
+    const v = cleanCode(rows[n][field]);
+    if (!v) return null;
+    if (field === 'tracking' && !TRACKING_RE.test(v)) return '6-40 letters and digits';
+    if (field === 'amazon' && !AMZNCC_RE.test(v)) return 'Starts with AMZNCC';
+    return rows.some((r, i) => i < n && cleanCode(r[field]) === v) ? 'Already on another carton' : null;
+  };
+  const invalid = rows.some((_, n) => fields.some((f) => errorOf(f, n)));
+  const dirty = JSON.stringify(rows) !== JSON.stringify(initial);
+  const setCell = (n, field, value) => setRows((rs) => rs.map((r, i) => (i === n ? { ...r, [field]: value } : r)));
+
+  const fill = () => {
+    const lines = pasteText.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+    setRows((rs) => rs.map((r, i) => (i < lines.length ? { ...r, [pasting]: lines[i] } : r)));
+    if (lines.length !== total) showToast(`${lines.length} line(s) for ${total} carton(s): filled in order, check the rest`, 'error');
+    setPasting(null);
+    setPasteText('');
+  };
+
+  const save = useMutation({
+    mutationFn: () => amazonAPI.saveTracking(s.id, s.cartons.map((c, n) => ({
+      carton_number: c.carton_number,
+      tracking_number: cleanCode(rows[n].tracking) || null,
+      ...(amzncc ? { amazon_carton_id: cleanCode(rows[n].amazon) || null } : {})
+    }))).then((r) => r.data),
+    onSuccess: (data) => { setError(null); onSaved(data); showToast('Carton codes saved'); },
+    onError: (e) => { setError(e); showToast(errorMessage(e, 'Could not save the carton codes'), 'error'); }
+  });
+
+  const label = { tracking: 'Tracking number', amazon: 'Amazon carton ID (AMZNCC…)' };
+  return (
+    <Card title={amzncc ? 'Tracking numbers and Amazon carton IDs' : 'Tracking numbers'} actions={editable && (
+      <button onClick={() => save.mutate()} disabled={!dirty || invalid || save.isPending} className="flex items-center gap-1 px-3 py-2 text-xs font-bold bg-slate-900 text-white rounded-lg disabled:opacity-40">
+        <Save size={14} /> {save.isPending ? 'Saving…' : 'Save'}
+      </button>
+    )}>
+      <p className="text-[11px] text-slate-500">
+        One UPS tracking number per carton, from the shipping label PDF, so a lost box can be traced to its flavor.
+        {amzncc && ' The Amazon carton ID is the code under the barcode on Amazon\'s carton label.'}
+        {s.status !== 'ready' && ' The ASN was already sent: changes here reach Amazon only if the ASN is sent again.'}
+      </p>
+      {editable && (
+        <div className="flex flex-wrap gap-2">
+          {fields.map((f) => (
+            <button key={f} onClick={() => { setPasting(pasting === f ? null : f); setPasteText(''); }} className="flex items-center gap-1 px-3 py-1.5 text-[11px] font-bold bg-white border rounded-lg">
+              <ClipboardPaste size={13} /> Paste {f === 'tracking' ? 'tracking numbers' : 'Amazon carton IDs'}
+            </button>
+          ))}
+        </div>
+      )}
+      {pasting && (
+        <div className="border rounded-lg p-3 bg-slate-50 space-y-2">
+          <label htmlFor="as-paste" className="block text-xs font-bold text-slate-700">One {pasting === 'tracking' ? 'tracking number' : 'Amazon carton ID'} per line, in carton order (1 to {total})</label>
+          <textarea id="as-paste" rows={Math.min(total, 8)} value={pasteText} onChange={(e) => setPasteText(e.target.value)} className={`${inputClass} font-mono`} />
+          <div className="flex gap-2">
+            <button onClick={fill} disabled={!pasteText.trim()} className="px-3 py-1.5 text-xs font-bold bg-slate-900 text-white rounded-lg disabled:opacity-40">Fill cartons in order</button>
+            <button onClick={() => setPasting(null)} className="px-3 py-1.5 text-xs font-bold text-slate-500">Cancel</button>
+          </div>
+        </div>
+      )}
+      <div className="overflow-x-auto">
+        <table className="w-full text-left text-xs">
+          <thead className="bg-slate-50 text-slate-500 font-bold uppercase border-y">
+            <tr><th className="px-3 py-2">Carton</th>{fields.map((f) => <th key={f} className="px-3 py-2">{label[f]}</th>)}</tr>
+          </thead>
+          <tbody className="divide-y">
+            {s.cartons.map((c, n) => (
+              <tr key={c.id}>
+                <td className="px-3 py-2"><span className="font-bold">Carton {c.carton_number} of {total}</span> <span className="text-slate-500">— {cartonContents(c)}</span></td>
+                {fields.map((f) => {
+                  const err = errorOf(f, n);
+                  return (
+                    <td key={f} className="px-3 py-1.5">
+                      <input aria-label={`${label[f]}, carton ${c.carton_number}`} value={rows[n][f]} disabled={!editable} maxLength={60}
+                        onChange={(e) => setCell(n, f, e.target.value)} aria-invalid={!!err}
+                        className={`${inputClass} !w-64 font-mono uppercase ${err ? '!border-rose-400' : ''}`} />
+                      {err && <span className="block text-[10px] font-bold text-rose-700 mt-0.5">{err}</span>}
+                    </td>
+                  );
+                })}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      {error && <ErrorBox error={error} fallback="Could not save the carton codes" />}
+    </Card>
   );
 }

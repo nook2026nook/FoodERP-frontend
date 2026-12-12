@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { AlertTriangle, Pencil, Plus, RefreshCw, Save, Search, Settings2, Truck, X } from 'lucide-react';
+import { AlertTriangle, Pencil, Plus, RefreshCw, Save, Search, Settings2, Trash2, Truck, X } from 'lucide-react';
 import { amazonAPI, recipesAPI, errorMessage } from '../../api/client';
 import { Card, Field, fmt, inputClass, todayIso, useDebounced } from '../ui';
 import { EDIT_ROLES, EmptyState, ErrorBox, Spinner, dateTime, day } from './amazonUi';
@@ -80,6 +80,9 @@ function AmazonSettings({ showToast }) {
   return <SettingsForm key={settings.dataUpdatedAt} data={settings.data} showToast={showToast} />;
 }
 
+let rowKeySeq = 0;
+const nextRowKey = () => `fc${(rowKeySeq += 1)}`;
+
 function SettingsForm({ data, showToast }) {
   const qc = useQueryClient();
   const str = (v) => (v == null ? '' : String(v));
@@ -93,10 +96,23 @@ function SettingsForm({ data, showToast }) {
   const shipFromPartyError = partyError(shipFromParty);
   const sellingPartyError = partyError(sellingParty);
   const poParties = data.po_selling_party_ids || [];
-  const dirty = shipFrom !== str(data.ship_from)
+  const [idType, setIdType] = useState(data.amazon_carton_id_type || 'SSCC');
+  const savedTransit = (data.fc_transit_days || []).map((t) => ({ fc_code: t.fc_code, days: String(t.days) }));
+  const [transit, setTransit] = useState(() => savedTransit.map((t) => ({ ...t, key: nextRowKey() })));
+  const setRow = (n, field, value) => setTransit((rows) => rows.map((r, i) => (i === n ? { ...r, [field]: value } : r)));
+  const rowError = (r, n) => {
+    const fc = r.fc_code.trim().toUpperCase();
+    if (!/^[A-Z0-9]{2,20}$/.test(fc)) return 'FC code: letters and digits';
+    if (!/^\d+$/.test(r.days) || Number(r.days) > 60) return 'Days: 0 to 60';
+    if (transit.some((o, i) => i < n && o.fc_code.trim().toUpperCase() === fc)) return `${fc} is listed twice`;
+    return null;
+  };
+  const transitErrors = transit.map(rowError);
+  const dirty = idType !== (data.amazon_carton_id_type || 'SSCC') || JSON.stringify(transit.map(({ fc_code: fc, days }) => ({ fc_code: fc, days }))) !== JSON.stringify(savedTransit)
+    || shipFrom !== str(data.ship_from)
     || prefix.trim() !== str(data.gs1_company_prefix) || extDigit !== str(data.sscc_extension_digit ?? 0)
     || shipFromParty.trim() !== str(data.amazon_ship_from_party_id) || sellingParty.trim() !== str(data.amazon_selling_party_id);
-  const invalid = Boolean(prefixError || shipFromPartyError || sellingPartyError);
+  const invalid = Boolean(prefixError || shipFromPartyError || sellingPartyError || transitErrors.some(Boolean));
 
   const save = useMutation({
     mutationFn: () => amazonAPI.saveSettings({
@@ -104,7 +120,9 @@ function SettingsForm({ data, showToast }) {
       gs1_company_prefix: prefix.trim() || null,
       sscc_extension_digit: Number(extDigit),
       amazon_ship_from_party_id: shipFromParty.trim() || null,
-      amazon_selling_party_id: sellingParty.trim() || null
+      amazon_selling_party_id: sellingParty.trim() || null,
+      amazon_carton_id_type: idType,
+      fc_transit_days: transit.map((r) => ({ fc_code: r.fc_code.trim().toUpperCase(), days: Number(r.days) }))
     }).then((r) => r.data),
     onSuccess: (saved) => {
       qc.setQueryData(['amazon', 'settings'], saved);
@@ -154,6 +172,43 @@ function SettingsForm({ data, showToast }) {
             {sellingPartyError || (poParties.length ? `Empty: taken from the POs (${poParties.join(', ')}).` : 'Empty: taken from the POs.')}
           </span>
         </Field>
+      </div>
+
+      <fieldset className="space-y-2">
+        <legend className="text-xs font-bold text-slate-700">Carton ID type</legend>
+        {[
+          ['SSCC', 'SSCC with your GS1 prefix', 'The ERP numbers each carton (SSCC) when the shipment is marked ready and prints the barcode on its own carton labels.'],
+          ['AMZNCC', 'AMZNCC from Amazon', 'Amazon makes the carton labels in Vendor Central (codes starting AMZNCC). Type or paste each carton\'s code on the shipment; no SSCC is made.']
+        ].map(([value, label, help]) => (
+          <label key={value} className={`flex items-start gap-2 border rounded-lg px-3 py-2 cursor-pointer ${idType === value ? 'border-slate-900 bg-slate-50' : ''}`}>
+            <input type="radio" name="amz-carton-id-type" value={value} checked={idType === value} onChange={() => setIdType(value)} className="mt-0.5" />
+            <span><span className="block text-xs font-bold text-slate-800">{label}</span><span className="block text-[11px] text-slate-500">{help}</span></span>
+          </label>
+        ))}
+      </fieldset>
+
+      <div className="space-y-2">
+        <p className="text-xs font-bold text-slate-700">Transit days per Amazon FC</p>
+        <p className="text-[11px] text-slate-500">Estimated delivery = pickup date + these days (e.g. close FCs 2-3, far ones 7). It fills in on the shipment and stays editable there.</p>
+        <datalist id="amz-fc-codes">{(data.po_fc_codes || []).map((fc) => <option key={fc} value={fc} />)}</datalist>
+        {transit.length > 0 && (
+          <table className="text-xs">
+            <thead className="text-slate-500 font-bold uppercase"><tr><th className="pr-2 text-left">FC code</th><th className="pr-2 text-left">Days</th><th /></tr></thead>
+            <tbody>
+              {transit.map((r, n) => (
+                <tr key={r.key}>
+                  <td className="pr-2 py-1"><input aria-label={`FC code, row ${n + 1}`} list="amz-fc-codes" maxLength={20} value={r.fc_code} onChange={(e) => setRow(n, 'fc_code', e.target.value)} className={`${inputClass} !w-28 font-mono uppercase`} /></td>
+                  <td className="pr-2 py-1"><input aria-label={`Transit days, row ${n + 1}`} type="number" min={0} max={60} step={1} value={r.days} onChange={(e) => setRow(n, 'days', e.target.value)} className={`${inputClass} !w-20`} /></td>
+                  <td className="py-1">
+                    <button onClick={() => setTransit((rows) => rows.filter((_, i) => i !== n))} className="p-1 text-slate-400 hover:text-rose-700" aria-label={`Remove row ${n + 1}`}><Trash2 size={13} /></button>
+                    {transitErrors[n] && <span className="ml-2 text-[11px] font-bold text-rose-700">{transitErrors[n]}</span>}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
+        <button onClick={() => setTransit((rows) => [...rows, { fc_code: '', days: '', key: nextRowKey() }])} className="text-[11px] font-bold text-slate-600 flex items-center gap-1"><Plus size={12} /> Add FC</button>
       </div>
     </Card>
   );
@@ -445,7 +500,16 @@ function PoDrawer({ poNumber, onClose }) {
   );
 }
 
-const emptyForm = { vendor_sku: '', asin: '', recipe_id: '', format: '575g', unit_type: 'box', units_per_case: '', notes: '' };
+const emptyForm = { vendor_sku: '', asin: '', recipe_id: '', format: '575g', unit_type: 'box', units_per_case: '12', upc: '', notes: '' };
+
+// UPC-A: 12 digits, the last one the GS1 check digit (weights 3,1,3,... from the left on the first 11).
+function upcError(v) {
+  if (!v) return null;
+  if (!/^\d{12}$/.test(v)) return 'A UPC is 12 digits';
+  const sum = [...v.slice(0, 11)].reduce((a, d, i) => a + Number(d) * (i % 2 === 0 ? 3 : 1), 0);
+  return (10 - (sum % 10)) % 10 === Number(v[11]) ? null : 'Check digit is wrong: check the number on the bag';
+}
+const caseError = (v) => (/^\d+$/.test(v) && Number(v) >= 1 && Number(v) <= 1000 ? null : 'A whole number from 1 to 1000');
 
 function SkuMapping({ unmappedSkus, showToast }) {
   const qc = useQueryClient();
@@ -466,6 +530,8 @@ function SkuMapping({ unmappedSkus, showToast }) {
   const mappedSkus = new Set((map.data || []).map((m) => m.vendor_sku));
   const pending = unmappedSkus.filter((s) => !mappedSkus.has(s));
   const set = (field) => (e) => setForm((f) => ({ ...f, [field]: e.target.value }));
+  const upcErr = form && upcError(form.upc.trim());
+  const caseErr = form && caseError(String(form.units_per_case).trim());
 
   const startNew = (sku = '') => {
     setEditing(false);
@@ -474,7 +540,7 @@ function SkuMapping({ unmappedSkus, showToast }) {
   };
   const startEdit = (m) => {
     setEditing(true);
-    setForm({ ...emptyForm, ...m, asin: m.asin || '', units_per_case: m.units_per_case ?? '', notes: m.notes || '' });
+    setForm({ ...emptyForm, ...m, asin: m.asin || '', units_per_case: String(m.units_per_case ?? 12), upc: m.upc || '', notes: m.notes || '' });
   };
   const submit = (e) => {
     e.preventDefault();
@@ -484,7 +550,8 @@ function SkuMapping({ unmappedSkus, showToast }) {
       recipe_id: form.recipe_id,
       format: form.format,
       unit_type: form.unit_type,
-      units_per_case: form.units_per_case === '' ? null : Number(form.units_per_case),
+      units_per_case: Number(form.units_per_case),
+      upc: form.upc.trim() || null,
       notes: form.notes.trim() || null
     });
   };
@@ -535,8 +602,17 @@ function SkuMapping({ unmappedSkus, showToast }) {
                 <option value="box">Box (12 bags)</option><option value="bag">Bag</option>
               </select>
             </Field>
-            <Field label="Units per case (optional)" htmlFor="amz-upc">
-              <input id="amz-upc" type="number" min={1} step={1} value={form.units_per_case} onChange={set('units_per_case')} className={inputClass} />
+            <Field label="Units per carton" htmlFor="amz-units-case">
+              <input id="amz-units-case" type="number" required min={1} max={1000} step={1} value={form.units_per_case} onChange={set('units_per_case')}
+                aria-invalid={!!caseErr} aria-describedby="amz-units-case-help" className={`${inputClass} ${caseErr ? '!border-rose-400' : ''}`} />
+              <span id="amz-units-case-help" className={`block text-[10px] mt-0.5 ${caseErr ? 'font-bold text-rose-700' : 'text-slate-500'}`}>
+                {caseErr || 'Auto pack fills cartons with this many (normally 12)'}
+              </span>
+            </Field>
+            <Field label="UPC (on the carton label)" htmlFor="amz-upc">
+              <input id="amz-upc" inputMode="numeric" maxLength={12} value={form.upc} onChange={set('upc')} placeholder="12 digits"
+                aria-invalid={!!upcErr} aria-describedby="amz-upc-help" className={`${inputClass} font-mono ${upcErr ? '!border-rose-400' : ''}`} />
+              <span id="amz-upc-help" className={`block text-[10px] mt-0.5 ${upcErr ? 'font-bold text-rose-700' : 'text-slate-500'}`}>{upcErr || 'Optional'}</span>
             </Field>
           </div>
           <Field label="Notes (optional)" htmlFor="amz-notes">
@@ -545,7 +621,7 @@ function SkuMapping({ unmappedSkus, showToast }) {
           {recipes.isError && <ErrorBox error={recipes.error} fallback="Could not load recipes" />}
           <div className="flex justify-end gap-2">
             <button type="button" onClick={() => setForm(null)} className="px-3 py-2 text-xs font-bold text-slate-500">Cancel</button>
-            <button type="submit" disabled={save.isPending} className="px-4 py-2 text-xs font-bold bg-slate-900 text-white rounded-lg disabled:opacity-60">
+            <button type="submit" disabled={save.isPending || Boolean(upcErr || caseErr)} className="px-4 py-2 text-xs font-bold bg-slate-900 text-white rounded-lg disabled:opacity-60">
               {save.isPending ? 'Saving…' : 'Save mapping'}
             </button>
           </div>
@@ -559,8 +635,8 @@ function SkuMapping({ unmappedSkus, showToast }) {
           <table className="w-full text-left text-xs">
             <thead className="bg-slate-50 text-slate-500 font-bold uppercase border-y">
               <tr>
-                <th className="px-3 py-2">Vendor SKU</th><th className="px-3 py-2">ASIN</th><th className="px-3 py-2">Product</th>
-                <th className="px-3 py-2 text-right">Units / case</th><th className="px-3 py-2">Notes</th><th className="px-3 py-2" />
+                <th className="px-3 py-2">Vendor SKU</th><th className="px-3 py-2">ASIN</th><th className="px-3 py-2">UPC</th><th className="px-3 py-2">Product</th>
+                <th className="px-3 py-2 text-right">Units / carton</th><th className="px-3 py-2">Notes</th><th className="px-3 py-2" />
               </tr>
             </thead>
             <tbody className="divide-y">
@@ -568,15 +644,16 @@ function SkuMapping({ unmappedSkus, showToast }) {
                 <tr key={m.vendor_sku}>
                   <td className="px-3 py-2 font-mono font-bold">{m.vendor_sku}</td>
                   <td className="px-3 py-2 font-mono">{m.asin || '—'}</td>
+                  <td className="px-3 py-2 font-mono">{m.upc || '—'}</td>
                   <td className="px-3 py-2">{productLabel(m)}</td>
-                  <td className="px-3 py-2 text-right tabular-nums">{m.units_per_case ?? '—'}</td>
+                  <td className="px-3 py-2 text-right tabular-nums">{m.units_per_case}</td>
                   <td className="px-3 py-2 text-slate-500">{m.notes || ''}</td>
                   <td className="px-3 py-2 text-right">
                     <button onClick={() => startEdit(m)} className="p-1 text-slate-400 hover:text-slate-700" aria-label={`Edit mapping for ${m.vendor_sku}`}><Pencil size={14} /></button>
                   </td>
                 </tr>
               ))}
-              {map.data.length === 0 && <tr><td colSpan={6} className="px-3 py-6 text-center text-slate-400">No SKUs mapped yet.</td></tr>}
+              {map.data.length === 0 && <tr><td colSpan={7} className="px-3 py-6 text-center text-slate-400">No SKUs mapped yet.</td></tr>}
             </tbody>
           </table>
         </div>
