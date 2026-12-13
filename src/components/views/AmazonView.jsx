@@ -20,7 +20,8 @@ const qtyLabel = (i) => (i.ordered_qty == null ? '—' : `${i.ordered_qty} ${i.o
 // shortcut: Amazon's netCost is per each, so a case line costs qty × unit size × cost; confirm against a real PO once keys are set.
 const lineTotal = (i) => (i.net_cost == null || i.ordered_qty == null ? null : Number(i.net_cost) * i.ordered_qty * (i.ordered_unit_size || 1));
 const price = (n, currency) => (n == null ? '—' : `${fmt(n)} ${currency || ''}`.trim());
-const productLabel = (x) => `${x.recipe_name} ${x.format} · ${x.unit_type === 'bag' ? 'bag' : 'box of 12'}`;
+// 1 Amazon unit = 1 bag; stock comes from boxes (full cartons of 12) and single bags.
+const productLabel = (x) => `${x.recipe_name} ${x.format}`;
 
 export default function AmazonView({ currentUserRole, showToast }) {
   const isAdmin = currentUserRole === 'Administrator';
@@ -500,7 +501,7 @@ function PoDrawer({ poNumber, onClose }) {
   );
 }
 
-const emptyForm = { vendor_sku: '', asin: '', recipe_id: '', format: '575g', unit_type: 'box', units_per_case: '12', upc: '', notes: '' };
+const emptyForm = { vendor_sku: '', asin: '', recipe_id: '', format: '575g', units_per_case: '12', upc: '', notes: '' };
 
 // UPC-A: 12 digits, the last one the GS1 check digit (weights 3,1,3,... from the left on the first 11).
 function upcError(v) {
@@ -549,7 +550,6 @@ function SkuMapping({ unmappedSkus, showToast }) {
       asin: form.asin.trim() || null,
       recipe_id: form.recipe_id,
       format: form.format,
-      unit_type: form.unit_type,
       units_per_case: Number(form.units_per_case),
       upc: form.upc.trim() || null,
       notes: form.notes.trim() || null
@@ -597,16 +597,11 @@ function SkuMapping({ unmappedSkus, showToast }) {
                 <option value="575g">575g</option><option value="312g">312g</option>
               </select>
             </Field>
-            <Field label="1 unit is" htmlFor="amz-unit">
-              <select id="amz-unit" value={form.unit_type} onChange={set('unit_type')} className={inputClass}>
-                <option value="box">Box (12 bags)</option><option value="bag">Bag</option>
-              </select>
-            </Field>
             <Field label="Units per carton" htmlFor="amz-units-case">
               <input id="amz-units-case" type="number" required min={1} max={1000} step={1} value={form.units_per_case} onChange={set('units_per_case')}
                 aria-invalid={!!caseErr} aria-describedby="amz-units-case-help" className={`${inputClass} ${caseErr ? '!border-rose-400' : ''}`} />
               <span id="amz-units-case-help" className={`block text-[10px] mt-0.5 ${caseErr ? 'font-bold text-rose-700' : 'text-slate-500'}`}>
-                {caseErr || 'Auto pack fills cartons with this many (normally 12)'}
+                {caseErr || '1 Amazon unit = 1 bag. 12 = each full carton is 1 box from stock; other sizes pack single bags'}
               </span>
             </Field>
             <Field label="UPC (on the carton label)" htmlFor="amz-upc">

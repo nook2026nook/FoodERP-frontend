@@ -30,7 +30,26 @@ const LABEL_STATUSES = ['ready', 'asn_submitted', 'asn_accepted', 'asn_rejected'
 const shortId = (id) => id.slice(0, 8).toUpperCase();
 const num = (v) => (v === '' || v == null ? null : Number(v));
 const str = (v) => (v == null ? '' : String(v));
-const productLabel = (i) => (i.recipe_id ? `${i.recipe_name} ${i.format} · ${i.unit_type === 'bag' ? 'bag' : 'box of 12'}` : null);
+const productLabel = (i) => (i.recipe_id ? `${i.recipe_name} ${i.format} · ${i.units_per_case ?? 12} per carton` : null);
+
+// Stock taken by a carton line, same rule as the backend: 1 Amazon unit = 1 bag; a full carton of 12 bags
+// = 1 ERP box (only for SKUs that pack 12); anything else is single bags. A box is never opened.
+const BAGS_PER_BOX = 12;
+const bagsPer = (item) => (item?.ordered_unit === 'Cases' ? (item.ordered_unit_size || 1) : 1);
+const canBox = (item) => Number(item?.units_per_case ?? 12) === BAGS_PER_BOX;
+function stockOf(item, l) {
+  const q = Number(l.quantity);
+  if (!item || !Number.isInteger(q) || q <= 0) return null;
+  const bags = q * bagsPer(item);
+  const whole = bags % BAGS_PER_BOX === 0;
+  const unit = l.stock_unit || (canBox(item) && whole ? 'box' : 'bag');
+  const ok = unit === 'bag' || (canBox(item) && whole);
+  return { unit, bags, qty: unit === 'box' ? bags / BAGS_PER_BOX : bags, ok };
+}
+const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+const stockLabel = (st) => (st.unit === 'box'
+  ? `${plural(st.qty, 'box', 'boxes')} (${st.bags} bags)`
+  : plural(st.qty, 'single bag', 'single bags'));
 const orderedLabel = (i) => `${i.ordered_qty ?? '—'} ${i.ordered_unit || ''}${i.ordered_unit_size ? ` (x${i.ordered_unit_size})` : ''}`;
 
 // Local carton plan: keys only for React; carton numbers are the order on screen.
@@ -44,6 +63,7 @@ const fromServer = (cartons) => cartons.map((c) => ({
   items: c.items.map((l) => emptyLine({
     po_item_id: l.po_item_id, batch_id: l.batch_id, quantity: String(l.quantity),
     manual_expiry: l.expiry_source === 'manual' ? l.expiry_date : '',
+    stock_unit: l.stock_unit || '',
     saved_lot: l.lot_number, saved_expiry: l.expiry_source !== 'manual' ? l.expiry_date : null
   }))
 }));
@@ -52,6 +72,7 @@ const toPayload = (cartons) => cartons.map((c, n) => ({
   weight_kg: num(c.weight_kg), length_cm: num(c.length_cm), width_cm: num(c.width_cm), height_cm: num(c.height_cm),
   items: c.items.map((l) => ({
     po_item_id: l.po_item_id, batch_id: l.batch_id, quantity: Number(l.quantity),
+    ...(l.stock_unit ? { stock_unit: l.stock_unit } : {}),
     ...(l.manual_expiry ? { expiry_date: l.manual_expiry } : {})
   }))
 }));
@@ -320,6 +341,7 @@ function CartonPlan({ shipment: s, editable, suggestions, showToast, onSaved, on
   const [cartons, setCartons] = useState(() => (s.cartons.length || !editable ? fromServer(s.cartons) : [emptyCarton()]));
   const [dirty, setDirty] = useState(false);
   const [error, setError] = useState(null);
+  const [packNotes, setPackNotes] = useState([]);
   const items = useMemo(() => new Map(s.items.map((i) => [i.id, i])), [s.items]);
   const sugByItem = useMemo(() => new Map((suggestions.data || []).map((x) => [x.po_item_id, x])), [suggestions.data]);
 
@@ -337,6 +359,22 @@ function CartonPlan({ shipment: s, editable, suggestions, showToast, onSaved, on
 
   const allLines = cartons.flatMap((c) => c.items);
   const incomplete = allLines.some((l) => !lineComplete(l));
+  const stocks = allLines.map((l) => stockOf(items.get(l.po_item_id), l)).filter(Boolean);
+  const badUnit = stocks.some((st) => !st.ok);
+  const takes = stocks.reduce((a, st) => ({ ...a, [st.unit]: a[st.unit] + st.qty }), { box: 0, bag: 0 });
+  // After auto-pack: what is still not packed per PO item, in bags (single bags ran short; no box is opened).
+  const shortages = packNotes.length ? s.items.filter((i) => i.recipe_id && remaining(i) > 0)
+    .map((i) => ({ item: i, bags: remaining(i) * bagsPer(i) })) : [];
+  // Box: whole boxes of 12 bags, rounded from the quantity typed; single bags keep the quantity.
+  const chooseUnit = (ci, li, l, unit) => {
+    const item = items.get(l.po_item_id);
+    const patch = { stock_unit: unit };
+    if (unit === 'box' && item) {
+      const boxes = Math.max(1, Math.round(((Number(l.quantity) || 0) * bagsPer(item)) / BAGS_PER_BOX));
+      patch.quantity = String((boxes * BAGS_PER_BOX) / bagsPer(item));
+    }
+    setLine(ci, li, patch);
+  };
   const missingExpiry = allLines.some((l) => lineComplete(l) && !expiryOf(l));
 
   const save = useMutation({
@@ -351,7 +389,6 @@ function CartonPlan({ shipment: s, editable, suggestions, showToast, onSaved, on
     onError: (e) => { setError(e); showToast(errorMessage(e, 'Could not save the cartons'), 'error'); }
   });
 
-  const [packNotes, setPackNotes] = useState([]);
   const autoPack = useMutation({
     mutationFn: () => amazonAPI.autoPack(s.id).then((r) => r.data),
     onSuccess: (data) => {
@@ -405,15 +442,25 @@ function CartonPlan({ shipment: s, editable, suggestions, showToast, onSaved, on
 
       <Card title={`Cartons (${cartons.length})`} actions={editable && (
         <div className="flex flex-wrap gap-2">
-          <button onClick={confirmPack} disabled={autoPack.isPending} title="One SKU per carton, full cartons of the SKU's units per carton, oldest batch first"
+          <button onClick={confirmPack} disabled={autoPack.isPending} title="One SKU per carton, oldest batch first: full cartons of 12 from boxes, the partial carton from single bags (no box is opened)"
             className="flex items-center gap-1 px-3 py-2 text-xs font-bold bg-white border rounded-lg disabled:opacity-60"><Wand2 size={14} /> {autoPack.isPending ? 'Packing…' : 'Auto pack (12 per box)'}</button>
           <button onClick={() => update((cs) => [...cs, emptyCarton()])} className="flex items-center gap-1 px-3 py-2 text-xs font-bold bg-white border rounded-lg"><Plus size={14} /> Add carton</button>
         </div>
       )}>
         {suggestions.isError && <ErrorBox error={suggestions.error} fallback="Could not load batch suggestions" />}
         {packNotes.length > 0 && (
-          <div className="text-xs text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2 space-y-1">
-            <p className="font-bold flex items-center gap-1"><AlertTriangle size={14} /> Auto pack notes</p>
+          <div role="status" className="text-xs text-amber-900 bg-amber-50 border border-amber-300 rounded-lg px-3 py-2 space-y-1">
+            <p className="font-bold flex items-center gap-1"><AlertTriangle size={14} /> Auto pack: check these</p>
+            {shortages.length > 0 && (
+              <ul className="space-y-0.5">
+                {shortages.map(({ item: i, bags }) => (
+                  <li key={i.id} className="font-bold">
+                    PO {i.po_number} #{i.item_seq} · {i.vendor_sku || i.asin}: {plural(bags, 'bag', 'bags')} missing (not packed). Boxes are never opened for Amazon:
+                    open a box in Ready to Ship, or pack it by hand from another batch.
+                  </li>
+                ))}
+              </ul>
+            )}
             <ul className="list-disc pl-5 space-y-0.5">{packNotes.map((n) => <li key={n}>{n}</li>)}</ul>
           </div>
         )}
@@ -448,18 +495,19 @@ function CartonPlan({ shipment: s, editable, suggestions, showToast, onSaved, on
 
             <table className="w-full text-left text-xs">
               <thead className="text-slate-500 font-bold uppercase border-b">
-                <tr><th className="py-1 pr-2">PO item</th><th className="py-1 pr-2">Product</th><th className="py-1 pr-2">Batch</th><th className="py-1 pr-2 w-20">Qty</th><th className="py-1 pr-2">Lot</th><th className="py-1 pr-2">Expiry (BBD)</th><th className="py-1 pr-2">Manual expiry</th><th /></tr>
+                <tr><th className="py-1 pr-2">PO item</th><th className="py-1 pr-2">Product</th><th className="py-1 pr-2">Batch</th><th className="py-1 pr-2 w-20">Qty</th><th className="py-1 pr-2">From stock</th><th className="py-1 pr-2">Lot</th><th className="py-1 pr-2">Expiry (BBD)</th><th className="py-1 pr-2">Manual expiry</th><th /></tr>
               </thead>
               <tbody className="divide-y">
                 {c.items.map((l, li) => {
                   const item = items.get(l.po_item_id);
                   const batches = sugByItem.get(l.po_item_id)?.batches || [];
                   const expiry = expiryOf(l);
+                  const st = stockOf(item, l);
                   return (
                     <tr key={l.key}>
                       <td className="py-1.5 pr-2">
                         {editable ? (
-                          <select aria-label="PO item" value={l.po_item_id} onChange={(e) => setLine(ci, li, { po_item_id: e.target.value, batch_id: '' })} className={`${inputClass} !w-56`}>
+                          <select aria-label="PO item" value={l.po_item_id} onChange={(e) => setLine(ci, li, { po_item_id: e.target.value, batch_id: '', stock_unit: '' })} className={`${inputClass} !w-56`}>
                             <option value="">Choose…</option>
                             {s.items.map((i) => (
                               <option key={i.id} value={i.id} disabled={!i.recipe_id}>{i.po_number} #{i.item_seq} · {i.vendor_sku || i.asin}{i.recipe_id ? '' : ' (not mapped)'}</option>
@@ -475,7 +523,7 @@ function CartonPlan({ shipment: s, editable, suggestions, showToast, onSaved, on
                             {l.batch_id && !batches.some((b) => b.batch_id === l.batch_id) && <option value={l.batch_id}>{l.saved_lot || 'Saved batch'} (no stock listed)</option>}
                             {batches.map((b) => (
                               <option key={b.batch_id} value={b.batch_id}>
-                                {b.batch_number} · made {day(b.production_date)} · BBD {b.expiry_date ? day(b.expiry_date) : 'not set'} · {b.available_qty} avail
+                                Batch {b.batch_number} · BBD {b.expiry_date || 'not set'} · {plural(b.boxes_on_hand, 'box', 'boxes')} / {plural(b.bags_on_hand, 'bag', 'bags')}
                               </option>
                             ))}
                           </select>
@@ -485,6 +533,19 @@ function CartonPlan({ shipment: s, editable, suggestions, showToast, onSaved, on
                         {editable
                           ? <input aria-label="Quantity" type="number" min={1} step={1} value={l.quantity} onChange={(e) => setLine(ci, li, { quantity: e.target.value })} className={`${inputClass} !w-20`} />
                           : <span className="tabular-nums">{l.quantity} {item?.ordered_unit || ''}</span>}
+                      </td>
+                      <td className="py-1.5 pr-2 whitespace-nowrap">
+                        {editable && item ? (
+                          <select aria-label="Take from stock as" value={l.stock_unit || st?.unit || 'bag'} onChange={(e) => chooseUnit(ci, li, l, e.target.value)} className={`${inputClass} !w-32`}>
+                            <option value="box" disabled={!canBox(item)}>Box{canBox(item) ? '' : ` (packs ${item.units_per_case})`}</option>
+                            <option value="bag">Single bags</option>
+                          </select>
+                        ) : null}
+                        {st && (
+                          <span className={`block text-[10px] font-bold ${st.ok ? 'text-slate-600' : 'text-rose-700'}`}>
+                            {st.ok ? stockLabel(st) : `${st.bags} bags is not whole boxes of 12`}
+                          </span>
+                        )}
                       </td>
                       <td className="py-1.5 pr-2 font-mono font-bold">{lotOf(l) || '—'}</td>
                       <td className="py-1.5 pr-2 whitespace-nowrap">
@@ -517,11 +578,16 @@ function CartonPlan({ shipment: s, editable, suggestions, showToast, onSaved, on
           <p className="text-xs text-slate-600">
             {cartons.length} carton(s) · {allLines.reduce((a, l) => a + (Number(l.quantity) || 0), 0)} unit(s) · {fmt(cartons.reduce((a, c) => a + (Number(c.weight_kg) || 0), 0), 1)} kg
             {dirty && <span className="ml-2 font-bold text-amber-700">Unsaved changes</span>}
+            <span className="block font-bold text-slate-800">
+              Takes from stock: {plural(takes.box, 'box', 'boxes')} and {plural(takes.bag, 'single bag', 'single bags')}
+              {s.status === 'draft' ? ' when marked ready' : ''}
+            </span>
           </p>
           {editable && (
             <div className="flex flex-wrap items-center gap-2">
               {incomplete && <span className="text-[11px] text-slate-500">Every line needs a PO item, a batch and a whole quantity.</span>}
-              <button onClick={() => save.mutate()} disabled={!dirty || incomplete || save.isPending} className="flex items-center gap-1 px-3 py-2 text-xs font-bold bg-slate-900 text-white rounded-lg disabled:opacity-40">
+              {badUnit && <span className="text-[11px] font-bold text-rose-700">A box line must be whole boxes of 12 bags: change the quantity or use single bags.</span>}
+              <button onClick={() => save.mutate()} disabled={!dirty || incomplete || badUnit || save.isPending} className="flex items-center gap-1 px-3 py-2 text-xs font-bold bg-slate-900 text-white rounded-lg disabled:opacity-40">
                 <Save size={14} /> {save.isPending ? 'Saving…' : 'Save cartons'}
               </button>
               <button onClick={onReady} disabled={dirty || moving || !s.cartons.length} title={dirty ? 'Save the cartons first' : ''} className="flex items-center gap-1 px-3 py-2 text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg disabled:opacity-40">
