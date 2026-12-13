@@ -560,7 +560,7 @@ function SkuMapping({ unmappedSkus, showToast }) {
     <Card title="Amazon SKU Mapping" actions={
       !form && <button onClick={() => startNew()} className="flex items-center gap-1 px-3 py-2 text-xs font-bold bg-slate-900 text-white rounded-lg"><Plus size={14} /> Add mapping</button>
     }>
-      <p className="text-xs text-slate-500">Tell the ERP what each Amazon vendor SKU is: which recipe, which size, and whether one unit is a box of 12 or a single bag. PO items with unmapped SKUs are kept for review, never guessed.</p>
+      <p className="text-xs text-slate-500">Tell the ERP what each Amazon vendor SKU is: which recipe and which size (1 Amazon unit = 1 bag; full cartons of 12 come from boxes, the rest from single bags). PO items with unmapped SKUs are kept for review, never guessed.</p>
 
       {pending.length > 0 && (
         <div className="text-xs bg-amber-50 border border-amber-200 rounded-lg px-3 py-2 space-y-2">
