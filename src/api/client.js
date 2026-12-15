@@ -56,6 +56,12 @@ export const authAPI = {
     api.post('/auth/change-password', { currentPassword, newPassword }, { keepSessionOn401: true })
 };
 
+// The logged-in user's own settings.
+export const usersAPI = {
+  // Sidebar order: an array of menu ids; null or [] goes back to the default order.
+  saveMenuOrder: (menuOrder) => api.put('/users/me/menu-order', { menu_order: menuOrder })
+};
+
 /** Readable message from an API error. */
 // The API sends `error` as a string; proxies/hosts (e.g. Vercel 404s) send { code, message }.
 export const errorMessage = (e, fallback) => {

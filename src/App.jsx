@@ -7,6 +7,7 @@ import Toast from './components/Toast';
 import Icon from './components/Icon';
 import { PageExportProvider } from './components/PageExport';
 import LegalPages, { LEGAL_PATHS } from './components/LegalPages';
+import { authAPI, usersAPI, errorMessage } from './api/client';
 
 // Import all view components
 import DashboardView from './components/views/DashboardView';
@@ -88,6 +89,36 @@ function App() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [currentUser, activeTab]);
 
+  // The stored user is from the last login: pick up a menu order saved since, e.g. on another device.
+  useEffect(() => {
+    if (!currentUser) return undefined;
+    let active = true;
+    authAPI.getCurrentUser().then(({ data }) => {
+      const saved = data.menu_order || null;
+      if (!active || JSON.stringify(currentUser.menu_order || null) === JSON.stringify(saved)) return;
+      const next = { ...currentUser, menu_order: saved };
+      setCurrentUser(next);
+      localStorage.setItem('erp_current_user', JSON.stringify(next));
+    }).catch(() => {});
+    return () => { active = false; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once per signed-in user, not on every change to the user object
+  }, [currentUser?.id]);
+
+  // Sidebar "Done": null/[] = back to the default order. On an error nothing changes (the old order stays).
+  const handleSaveMenuOrder = async (menuOrder) => {
+    try {
+      const { data } = await usersAPI.saveMenuOrder(menuOrder);
+      const next = { ...currentUser, menu_order: data.menu_order };
+      setCurrentUser(next);
+      localStorage.setItem('erp_current_user', JSON.stringify(next));
+      showToast('Menu order saved');
+      return true;
+    } catch (e) {
+      showToast(errorMessage(e, 'Could not save the menu order'), 'error');
+      return false;
+    }
+  };
+
   const handleNavClick = (tab, subTab = null) => {
     setActiveTab(tab);
     if (subTab) setIngredientSubTab(subTab);
@@ -157,6 +188,7 @@ function App() {
         onNavClick={handleNavClick}
         onOpenUserMgmt={() => setIsUserMgmtOpen(true)}
         onOpenBackup={() => setIsBackupOpen(true)}
+        onSaveMenuOrder={handleSaveMenuOrder}
       />
 
       {/* Mobile backdrop */}
