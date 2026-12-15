@@ -4,6 +4,7 @@ import { AlertTriangle, CheckCircle2, Clock, RefreshCw, RotateCcw, Send, XCircle
 import { amazonAPI, errorMessage } from '../../api/client';
 import { Card } from '../ui';
 import { ErrorBox, Spinner, dateTime } from './amazonUi';
+import AsnSheetCard from './AmazonAsnSheet';
 
 const AUTO_CHECK_MS = 60 * 1000;
 const btn = 'flex items-center gap-1 px-3 py-2 text-xs font-bold rounded-lg disabled:opacity-40';
@@ -18,7 +19,8 @@ export default function AsnPanel({ shipment: s, canEdit, isAdmin, showToast, onS
   const preview = useQuery({
     queryKey: ['amazon', 'shipment', s.id, 'asn-preview', s.updated_at],
     queryFn: () => amazonAPI.getAsnPreview(s.id).then((r) => r.data),
-    enabled: ready
+    // File mode has no API ASN: the spreadsheet card below replaces the preview and the send button.
+    enabled: ready && amazon.data?.connection_mode === 'api'
   });
 
   const after = (data) => { setError(null); onSaved(data); };
@@ -65,6 +67,10 @@ export default function AsnPanel({ shipment: s, canEdit, isAdmin, showToast, onS
       submit.mutate();
     }
   };
+
+  if (ready && amazon.data?.connection_mode === 'file') {
+    return <AsnSheetCard shipment={s} canEdit={canEdit} showToast={showToast} onSaved={onSaved} />;
+  }
 
   return (
     <Card title="ASN (shipment notice to Amazon)">

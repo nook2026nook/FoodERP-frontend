@@ -246,6 +246,15 @@ export const amazonAPI = {
     }
     throw e;
   }),
+  // File mode: fill Amazon's ASN spreadsheet. prep = what to set in Vendor Central first; check = dry run; download = filled .xlsx (blob).
+  getAsnSheetPrep: (id) => api.get(`/amazon/shipments/${id}/asn-sheet-prep`),
+  checkAsnSheet: (id, xlsxBase64) => api.post(`/amazon/shipments/${id}/asn-spreadsheet`, { xlsx_base64: xlsxBase64 }, { params: { dryRun: 'true' } }),
+  downloadAsnSheet: (id, xlsxBase64) => api.post(`/amazon/shipments/${id}/asn-spreadsheet`, { xlsx_base64: xlsxBase64 }, { params: { dryRun: 'false' }, responseType: 'blob' }).catch(async (e) => {
+    if (e.response?.data instanceof Blob) {
+      try { e.response.data = JSON.parse(await e.response.data.text()); } catch { /* not JSON: keep the blob */ }
+    }
+    throw e;
+  }),
   getSettings: () => api.get('/amazon/settings'),
   saveSettings: (data) => api.put('/amazon/settings', data),
   // File mode: Vendor Central shipment details CSV. dryRun=true only reports what would change.
