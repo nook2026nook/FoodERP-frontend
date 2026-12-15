@@ -1,10 +1,11 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { AlertTriangle, Pencil, Plus, RefreshCw, Save, Search, Settings2, Trash2, Truck, X } from 'lucide-react';
+import { AlertTriangle, FileUp, Pencil, Plus, RefreshCw, Save, Search, Settings2, Trash2, Truck, X } from 'lucide-react';
 import { amazonAPI, recipesAPI, errorMessage } from '../../api/client';
 import { Card, Field, fmt, inputClass, todayIso, useDebounced } from '../ui';
 import { EDIT_ROLES, EmptyState, ErrorBox, Spinner, dateTime, day } from './amazonUi';
 import ShipmentsTab from './AmazonShipments';
+import ImportDialog from './AmazonImport';
 
 const STATES = ['New', 'Acknowledged', 'Closed'];
 const STATE_STYLES = {
@@ -59,7 +60,7 @@ export default function AmazonView({ currentUserRole, showToast }) {
         ))}
       </div>
 
-      {tab === 'orders' && <PurchaseOrders configured={status.data?.configured} canEdit={canEdit} showToast={showToast} onCreated={openShipmentTab} />}
+      {tab === 'orders' && <PurchaseOrders configured={status.data?.configured} fileMode={status.data?.connection_mode === 'file'} canEdit={canEdit} showToast={showToast} onCreated={openShipmentTab} />}
       {tab === 'shipments' && (
         <ShipmentsTab canEdit={canEdit} isAdmin={isAdmin} showToast={showToast} openId={openShipment} onOpen={setOpenShipment} onOpenSettings={() => setTab('settings')} />
       )}
@@ -98,6 +99,9 @@ function SettingsForm({ data, showToast }) {
   const sellingPartyError = partyError(sellingParty);
   const poParties = data.po_selling_party_ids || [];
   const [idType, setIdType] = useState(data.amazon_carton_id_type || 'SSCC');
+  const [mode, setMode] = useState(data.amazon_connection_mode || 'file');
+  const status = useQuery({ queryKey: ['amazon', 'status'], queryFn: () => amazonAPI.getStatus().then((r) => r.data) });
+  const keysMissing = mode === 'api' && status.data && !status.data.configured;
   const savedTransit = (data.fc_transit_days || []).map((t) => ({ fc_code: t.fc_code, days: String(t.days) }));
   const [transit, setTransit] = useState(() => savedTransit.map((t) => ({ ...t, key: nextRowKey() })));
   const setRow = (n, field, value) => setTransit((rows) => rows.map((r, i) => (i === n ? { ...r, [field]: value } : r)));
@@ -109,7 +113,7 @@ function SettingsForm({ data, showToast }) {
     return null;
   };
   const transitErrors = transit.map(rowError);
-  const dirty = idType !== (data.amazon_carton_id_type || 'SSCC') || JSON.stringify(transit.map(({ fc_code: fc, days }) => ({ fc_code: fc, days }))) !== JSON.stringify(savedTransit)
+  const dirty = mode !== (data.amazon_connection_mode || 'file') || idType !== (data.amazon_carton_id_type || 'SSCC') || JSON.stringify(transit.map(({ fc_code: fc, days }) => ({ fc_code: fc, days }))) !== JSON.stringify(savedTransit)
     || shipFrom !== str(data.ship_from)
     || prefix.trim() !== str(data.gs1_company_prefix) || extDigit !== str(data.sscc_extension_digit ?? 0)
     || shipFromParty.trim() !== str(data.amazon_ship_from_party_id) || sellingParty.trim() !== str(data.amazon_selling_party_id);
@@ -123,10 +127,12 @@ function SettingsForm({ data, showToast }) {
       amazon_ship_from_party_id: shipFromParty.trim() || null,
       amazon_selling_party_id: sellingParty.trim() || null,
       amazon_carton_id_type: idType,
+      amazon_connection_mode: mode,
       fc_transit_days: transit.map((r) => ({ fc_code: r.fc_code.trim().toUpperCase(), days: Number(r.days) }))
     }).then((r) => r.data),
     onSuccess: (saved) => {
       qc.setQueryData(['amazon', 'settings'], saved);
+      qc.invalidateQueries({ queryKey: ['amazon', 'status'] });
       // The ASN preview depends on these settings.
       qc.invalidateQueries({ queryKey: ['amazon', 'shipment'] });
       showToast('Amazon settings saved');
@@ -140,6 +146,23 @@ function SettingsForm({ data, showToast }) {
         <Save size={14} /> {save.isPending ? 'Saving…' : 'Save settings'}
       </button>
     }>
+      <fieldset className="space-y-2">
+        <legend className="text-xs font-bold text-slate-700">Amazon connection</legend>
+        {[
+          ['file', 'Files from Vendor Central', 'You download the Shipments export from Vendor Central and import it here. Works without Amazon API keys.'],
+          ['api', 'Amazon API (automatic)', 'The ERP pulls purchase orders from Amazon by itself. Needs the Amazon API keys on the server.']
+        ].map(([value, label, help]) => (
+          <label key={value} className={`flex items-start gap-2 border rounded-lg px-3 py-2 cursor-pointer ${mode === value ? 'border-slate-900 bg-slate-50' : ''}`}>
+            <input type="radio" name="amz-connection-mode" value={value} checked={mode === value} onChange={() => setMode(value)} className="mt-0.5" />
+            <span><span className="block text-xs font-bold text-slate-800">{label}</span><span className="block text-[11px] text-slate-500">{help}</span></span>
+          </label>
+        ))}
+        {keysMissing && (
+          <p className="text-xs font-bold text-amber-900 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2 flex items-center gap-1">
+            <AlertTriangle size={14} /> The Amazon API keys are not set on the server, so automatic sync cannot run. Choose “Files from Vendor Central”, or set the keys first.
+          </p>
+        )}
+      </fieldset>
       <p className="text-xs text-slate-500">Expiry on Amazon cartons is the batch's best before date (set at Baking), unless typed on the carton line.</p>
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
         <Field label="Ship-from address (default for new shipments)" htmlFor="amz-ship-from" className="sm:col-span-3">
@@ -217,6 +240,7 @@ function SettingsForm({ data, showToast }) {
 
 function StatusBar({ status, canSync, isAdmin, showToast, result, onResult, unmappedSkus, onOpenMapping }) {
   const qc = useQueryClient();
+  const [importing, setImporting] = useState(false);
   const [since, setSince] = useState('');
   const sync = useMutation({
     mutationFn: () => amazonAPI.sync(since ? new Date(`${since}T00:00:00`).toISOString() : undefined).then((r) => r.data),
@@ -234,27 +258,35 @@ function StatusBar({ status, canSync, isAdmin, showToast, result, onResult, unma
   if (status.isError) return <Card><ErrorBox error={status.error} fallback="Could not load Amazon status" /></Card>;
 
   const { configured, last_sync: last, counts } = status.data;
+  // An older server sends no mode: it only knows the API.
+  const fileMode = status.data.connection_mode === 'file';
   const shown = result || (last?.ok ? last.counts : null);
 
   return (
     <div className="bg-white rounded-2xl shadow-sm border p-5 space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-3">
-          <span className={`w-2.5 h-2.5 rounded-full ${configured ? 'bg-emerald-500' : 'bg-slate-300'}`} aria-hidden="true" />
+          <span className={`w-2.5 h-2.5 rounded-full ${fileMode ? 'bg-blue-500' : configured ? 'bg-emerald-500' : 'bg-slate-300'}`} aria-hidden="true" />
           <div>
             <h3 className="text-sm font-bold text-slate-800">
-              Amazon Vendor Central {configured ? 'configured' : '· Amazon keys not set'}
+              Amazon Vendor Central {fileMode ? '· files from Vendor Central' : configured ? 'configured' : '· Amazon keys not set'}
             </h3>
             <p className="text-[11px] text-slate-500">
-              {!last && 'Never synced.'}
-              {last?.ok === true && <>Last sync: {dateTime(last.finished_at)} · {last.counts.pos} PO(s), {last.counts.items} item(s)</>}
-              {last?.ok === false && <span className="text-rose-700 font-bold">Last sync failed {dateTime(last.finished_at)}: {last.error}</span>}
-              {last && last.ok == null && <>Last sync started {dateTime(last.started_at)} and did not finish.</>}
+              {fileMode && 'Shipment details come from the Vendor Central export.'}
+              {!fileMode && !last && 'Never synced.'}
+              {!fileMode && last?.ok === true && <>Last sync: {dateTime(last.finished_at)} · {last.counts.pos} PO(s), {last.counts.items} item(s)</>}
+              {!fileMode && last?.ok === false && <span className="text-rose-700 font-bold">Last sync failed {dateTime(last.finished_at)}: {last.error}</span>}
+              {!fileMode && last && last.ok == null && <>Last sync started {dateTime(last.started_at)} and did not finish.</>}
               {' · '}{counts.open_pos} open of {counts.pos} PO(s)
             </p>
           </div>
         </div>
-        {canSync && configured && (
+        {fileMode && canSync && (
+          <button onClick={() => setImporting(true)} className="flex items-center gap-1 px-3 py-2 text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg">
+            <FileUp size={14} /> Import from Vendor Central
+          </button>
+        )}
+        {!fileMode && canSync && configured && (
           <div className="flex flex-wrap items-center gap-2 text-xs">
             <label htmlFor="amz-since" className="font-bold text-slate-600">Since (optional)</label>
             <input id="amz-since" type="date" value={since} max={todayIso()} onChange={(e) => setSince(e.target.value)} className="border rounded-lg px-2 py-1" />
@@ -265,7 +297,13 @@ function StatusBar({ status, canSync, isAdmin, showToast, result, onResult, unma
         )}
       </div>
 
-      {canSync && configured && (
+      {!fileMode && !configured && (
+        <p className="text-xs font-bold text-amber-900 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2 flex items-center gap-1">
+          <AlertTriangle size={14} /> API mode is on but the Amazon keys are not set.{isAdmin ? ' Switch to “Files from Vendor Central” in Settings, or set the keys.' : ' Ask an administrator.'}
+        </p>
+      )}
+
+      {!fileMode && canSync && configured && (
         <p className="text-[11px] text-slate-500">Leave “Since” empty to pick up changes since the last sync (the first sync reads 30 days). Set it for a first full sync; Amazon keeps 6 months.</p>
       )}
 
@@ -274,6 +312,8 @@ function StatusBar({ status, canSync, isAdmin, showToast, result, onResult, unma
           Sync finished: {result.pos} purchase order(s) and {result.items} item(s) saved.
         </p>
       )}
+
+      {importing && <ImportDialog onClose={() => setImporting(false)} showToast={showToast} />}
 
       {shown && counts.unmapped_items > 0 && unmappedSkus.length > 0 && (
         <div className="text-xs text-rose-800 bg-rose-50 border border-rose-200 rounded-lg px-3 py-2 space-y-1">
@@ -288,7 +328,7 @@ function StatusBar({ status, canSync, isAdmin, showToast, result, onResult, unma
   );
 }
 
-function PurchaseOrders({ configured, canEdit, showToast, onCreated }) {
+function PurchaseOrders({ configured, fileMode, canEdit, showToast, onCreated }) {
   const qc = useQueryClient();
   const [state, setState] = useState('');
   const [search, setSearch] = useState('');
@@ -334,7 +374,9 @@ function PurchaseOrders({ configured, canEdit, showToast, onCreated }) {
       {list.isPending && <Spinner label="Loading purchase orders…" />}
       {list.isError && <ErrorBox error={list.error} fallback="Could not load purchase orders" />}
       {list.data && list.data.length === 0 && (
-        configured === false && !filtered
+        fileMode && !filtered
+          ? <EmptyState title="No purchase orders yet" text="In file mode purchase orders are not imported yet (that comes later). Shipment details from Vendor Central can already be imported from the top bar, for POs the ERP has." />
+          : configured === false && !filtered
           ? <EmptyState title="Amazon is not connected yet" text="Once the Amazon API keys are set on the server, use Sync now to bring in your Vendor Central purchase orders." />
           : <EmptyState title={filtered ? 'No purchase orders match' : 'No purchase orders yet'} text={filtered ? 'Try another state or PO number.' : 'Use Sync now to pull purchase orders from Amazon.'} />
       )}

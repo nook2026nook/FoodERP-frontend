@@ -4,7 +4,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { AlertTriangle, ArrowLeft, ClipboardPaste, Copy, PackageCheck, Plus, Printer, Save, Trash2, Truck, Undo2, Wand2, XCircle } from 'lucide-react';
 import { amazonAPI, errorMessage } from '../../api/client';
 import { Card, Field, fmt, inputClass } from '../ui';
-import { ErrorBox, EmptyState, Spinner, dateTime, day } from './amazonUi';
+import { ErrorBox, EmptyState, Spinner, VcBadge, dateTime, day, vcTotals } from './amazonUi';
 import AsnPanel from './AmazonAsn';
 
 const STATUS_STYLES = {
@@ -103,7 +103,7 @@ export default function ShipmentsTab({ canEdit, isAdmin, showToast, openId, onOp
             <thead className="bg-slate-50 text-slate-500 font-bold uppercase border-y">
               <tr>
                 <th className="px-3 py-2">Shipment</th><th className="px-3 py-2">Status</th><th className="px-3 py-2">FC</th><th className="px-3 py-2">POs</th>
-                <th className="px-3 py-2 text-right">Cartons</th><th className="px-3 py-2">Pickup</th><th className="px-3 py-2">ARN</th><th className="px-3 py-2">Updated</th>
+                <th className="px-3 py-2 text-right">Cartons</th><th className="px-3 py-2">Pickup</th><th className="px-3 py-2">ARN</th><th className="px-3 py-2">Vendor Central</th><th className="px-3 py-2">Carrier</th><th className="px-3 py-2">Updated</th>
               </tr>
             </thead>
             <tbody className="divide-y">
@@ -115,9 +115,20 @@ export default function ShipmentsTab({ canEdit, isAdmin, showToast, openId, onOp
                   <td className="px-3 py-2"><ShipmentStatus status={s.status} /></td>
                   <td className="px-3 py-2 font-mono">{s.ship_to_party_id}</td>
                   <td className="px-3 py-2 font-mono">{s.po_numbers.join(', ')}</td>
-                  <td className="px-3 py-2 text-right tabular-nums">{s.cartons}</td>
-                  <td className="px-3 py-2 whitespace-nowrap">{day(s.requested_pickup_date)}</td>
+                  <td className="px-3 py-2 text-right tabular-nums">
+                    {s.cartons}
+                    {s.total_cartons_vc != null && <span className="block text-[10px] text-slate-400">Vendor Central: {s.total_cartons_vc}</span>}
+                  </td>
+                  <td className="px-3 py-2 whitespace-nowrap">
+                    {day(s.requested_pickup_date)}
+                    {s.scheduled_pickup_date && <span className="block text-[10px] text-slate-400">Scheduled {day(s.scheduled_pickup_date)}</span>}
+                  </td>
                   <td className="px-3 py-2 font-mono">{s.arn || '—'}</td>
+                  <td className="px-3 py-2">
+                    {s.vc_status ? <VcBadge status={s.vc_status} /> : '—'}
+                    {s.vc_imported_at && <span className="block text-[10px] text-slate-400 whitespace-nowrap">Imported {day(s.vc_imported_at)}</span>}
+                  </td>
+                  <td className="px-3 py-2">{s.carrier || '—'}</td>
                   <td className="px-3 py-2 whitespace-nowrap text-slate-500">{dateTime(s.updated_at)}</td>
                 </tr>
               ))}
@@ -236,7 +247,16 @@ function ShipmentBuilder({ id, canEdit, isAdmin, showToast, onBack, onOpenSettin
         />
       )}
 
+      {s.vc_imported_at && <VendorCentralPanel shipment={s} />}
+
       <HeaderForm key={`header-${s.id}-${s.status}`} shipment={s} editable={canEdit && ['draft', 'ready'].includes(s.status)} showToast={showToast} onSaved={applySaved} />
+
+      {vcTotals(s) && (
+        <p className="text-xs text-slate-600 bg-blue-50 border border-blue-100 rounded-lg px-3 py-2">
+          Vendor Central: {vcTotals(s)}. Your carton plan below: {s.totals.cartons} carton{s.totals.cartons === 1 ? '' : 's'}.
+          {s.total_cartons_vc != null && s.totals.cartons > 0 && s.totals.cartons !== s.total_cartons_vc && <b className="text-amber-800"> The carton counts differ.</b>}
+        </p>
+      )}
 
       <CartonPlan
         key={`cartons-${s.id}-${s.status}`}
@@ -249,6 +269,32 @@ function ShipmentBuilder({ id, canEdit, isAdmin, showToast, onBack, onOpenSettin
         moving={move.isPending}
       />
     </div>
+  );
+}
+
+// What the last Vendor Central import said about this shipment (read-only; the importer never edits cartons or stock).
+function VendorCentralPanel({ shipment: s }) {
+  const items = [
+    ['ARN', s.arn ? <span className="font-mono">{s.arn}</span> : '—'],
+    ['Vendor Central status', s.vc_status ? <VcBadge status={s.vc_status} /> : '—'],
+    ['Carrier', s.carrier ? `${s.carrier}${s.carrier_scac ? ` (${s.carrier_scac})` : ''}` : '—'],
+    ['Scheduled pickup', day(s.scheduled_pickup_date)],
+    ['Estimated delivery', day(s.estimated_delivery_date)],
+    ['ASN', s.vc_asn || '—'],
+    ['Vendor Central totals', vcTotals(s) || '—']
+  ];
+  return (
+    <Card title="Vendor Central">
+      <p className="text-[11px] text-slate-500">Imported from Vendor Central on {dateTime(s.vc_imported_at)}.</p>
+      <dl className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
+        {items.map(([label, value]) => (
+          <div key={label} className="bg-slate-50 rounded-lg px-3 py-2">
+            <dt className="text-[10px] font-bold uppercase text-slate-500">{label}</dt>
+            <dd className="font-semibold text-slate-800">{value}</dd>
+          </div>
+        ))}
+      </dl>
+    </Card>
   );
 }
 

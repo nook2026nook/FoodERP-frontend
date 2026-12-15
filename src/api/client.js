@@ -246,7 +246,9 @@ export const amazonAPI = {
     throw e;
   }),
   getSettings: () => api.get('/amazon/settings'),
-  saveSettings: (data) => api.put('/amazon/settings', data)
+  saveSettings: (data) => api.put('/amazon/settings', data),
+  // File mode: Vendor Central shipment details CSV. dryRun=true only reports what would change.
+  importShipmentDetails: (csv, dryRun) => api.post('/amazon/import/shipment-details', { csv }, { params: { dryRun: dryRun ? 'true' : 'false' } })
 };
 
 // Admin endpoints
