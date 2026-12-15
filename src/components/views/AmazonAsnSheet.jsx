@@ -7,13 +7,13 @@ import { ErrorBox, Spinner, day } from './amazonUi';
 
 const btn = 'flex items-center gap-1 px-3 py-2 text-xs font-bold rounded-lg disabled:opacity-40';
 
-// The file as base64 (in slices: one String.fromCharCode call cannot take a whole file).
-async function toBase64(file) {
-  const bytes = new Uint8Array(await file.arrayBuffer());
-  let binary = '';
-  for (let i = 0; i < bytes.length; i += 0x8000) binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
-  return btoa(binary);
-}
+// The whole file as a data URL (the backend drops the 'data:...,' prefix).
+const toBase64 = (file) => new Promise((resolve, reject) => {
+  const reader = new FileReader();
+  reader.onload = () => resolve(reader.result);
+  reader.onerror = () => reject(reader.error);
+  reader.readAsDataURL(file);
+});
 
 function Step({ n, title, children }) {
   return (
