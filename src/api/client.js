@@ -223,7 +223,8 @@ export const amazonAPI = {
   sync: (changedAfter) => api.post('/amazon/sync', changedAfter ? { changed_after: changedAfter } : {}),
   getPurchaseOrders: (params) => api.get('/amazon/purchase-orders', { params }),
   getPurchaseOrder: (poNumber) => api.get(`/amazon/purchase-orders/${encodeURIComponent(poNumber)}`),
-  getItemMap: () => api.get('/amazon/item-map'),
+  // params { unmapped: 'true' }: { mappings, unmapped } with a suggested size per unmapped SKU; else the plain list.
+  getItemMap: (params) => api.get('/amazon/item-map', { params }),
   saveItemMap: (data) => api.put('/amazon/item-map', data),
   getShipments: (params) => api.get('/amazon/shipments', { params }),
   createShipment: (poNumbers) => api.post('/amazon/shipments', { po_numbers: poNumbers }),
@@ -248,6 +249,8 @@ export const amazonAPI = {
   getSettings: () => api.get('/amazon/settings'),
   saveSettings: (data) => api.put('/amazon/settings', data),
   // File mode: Vendor Central shipment details CSV. dryRun=true only reports what would change.
+  // File mode: Vendor Central "Export PO items to CSV" (creates / updates POs and their items).
+  importPoItems: (csv, dryRun) => api.post('/amazon/import/po-items', { csv }, { params: { dryRun: dryRun ? 'true' : 'false' } }),
   importShipmentDetails: (csv, dryRun) => api.post('/amazon/import/shipment-details', { csv }, { params: { dryRun: dryRun ? 'true' : 'false' } })
 };
 

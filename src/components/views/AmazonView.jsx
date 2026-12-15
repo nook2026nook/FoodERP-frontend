@@ -313,7 +313,7 @@ function StatusBar({ status, canSync, isAdmin, showToast, result, onResult, unma
         </p>
       )}
 
-      {importing && <ImportDialog onClose={() => setImporting(false)} showToast={showToast} />}
+      {importing && <ImportDialog onClose={() => setImporting(false)} showToast={showToast} isAdmin={isAdmin} onOpenMapping={onOpenMapping} />}
 
       {shown && counts.unmapped_items > 0 && unmappedSkus.length > 0 && (
         <div className="text-xs text-rose-800 bg-rose-50 border border-rose-200 rounded-lg px-3 py-2 space-y-1">
@@ -421,8 +421,12 @@ function PurchaseOrders({ configured, fileMode, canEdit, showToast, onCreated })
                     )}
                     <td className="px-3 py-2 font-mono font-bold">
                       <button onClick={(e) => { e.stopPropagation(); setOpenPo(po.po_number); }} className="hover:underline">{po.po_number}</button>
+                      <FileBadge source={po.source} />
                     </td>
-                    <td className="px-3 py-2"><StateBadge state={po.po_state} /></td>
+                    <td className="px-3 py-2">
+                      <StateBadge state={po.po_state} />
+                      {po.vc_status && <span className="block text-[10px] text-slate-400">Vendor Central: {po.vc_status}</span>}
+                    </td>
                     <td className="px-3 py-2 whitespace-nowrap">{day(po.po_date)}</td>
                     <td className={`px-3 py-2 whitespace-nowrap ${late ? 'text-rose-700 font-bold' : ''}`}>
                       {shipWindow(po)}{late && <span className="ml-1 text-[10px] uppercase">· window open</span>}
@@ -443,6 +447,11 @@ function PurchaseOrders({ configured, fileMode, canEdit, showToast, onCreated })
   );
 }
 
+
+// POs created from a Vendor Central file (no API).
+function FileBadge({ source }) {
+  return source === 'file' ? <span className="ml-2 align-middle text-[9px] font-bold uppercase px-1.5 py-0.5 rounded bg-blue-50 text-blue-700" title="Imported from a Vendor Central file">file</span> : null;
+}
 
 function StateBadge({ state }) {
   return <span className={`inline-block text-[10px] font-bold uppercase tracking-wide px-2 py-0.5 rounded-full ${STATE_STYLES[state] || 'bg-slate-100 text-slate-700'}`}>{state || '—'}</span>;
@@ -467,10 +476,10 @@ function PoDrawer({ poNumber, onClose }) {
   return (
     <div className="fixed inset-0 z-50 flex justify-end">
       <div className="absolute inset-0 bg-slate-950/50 backdrop-blur-sm" onClick={onClose} />
-      <div role="dialog" aria-modal="true" aria-label={`Purchase order ${poNumber}`} className="relative bg-white w-full max-w-3xl h-full overflow-y-auto p-6 shadow-2xl space-y-5">
+      <div role="dialog" aria-modal="true" aria-label={`Purchase order ${poNumber}`} className="relative bg-white w-full max-w-5xl h-full overflow-y-auto p-6 shadow-2xl space-y-5">
         <div className="flex items-center justify-between border-b pb-3">
           <div>
-            <h3 className="font-bold text-slate-800 text-sm uppercase tracking-wide">Purchase order <span className="font-mono">{poNumber}</span></h3>
+            <h3 className="font-bold text-slate-800 text-sm uppercase tracking-wide">Purchase order <span className="font-mono">{poNumber}</span><FileBadge source={d?.source} /></h3>
             {d && <div className="mt-1 flex items-center gap-2"><StateBadge state={d.po_state} />{isLate(d) && <span className="text-[11px] font-bold text-rose-700">Ship window has opened</span>}</div>}
           </div>
           <button onClick={onClose} className="text-slate-400 hover:text-slate-600" aria-label="Close"><X size={20} /></button>
@@ -489,8 +498,9 @@ function PoDrawer({ poNumber, onClose }) {
                 ['Vendor code', d.selling_party_id || '—'],
                 ['Freight terms', d.freight_terms || '—'],
                 ['Payment', d.payment_terms || '—'],
+                ['Vendor Central status', d.vc_status || '—'],
                 ['Last changed at Amazon', dateTime(d.last_changed_at)],
-                ['Synced', dateTime(d.synced_at)]
+                [d.source === 'file' ? 'Imported from file' : 'Synced', dateTime(d.source === 'file' ? d.vc_imported_at : d.synced_at)]
               ].map(([label, value]) => (
                 <div key={label} className="bg-slate-50 rounded-lg px-3 py-2">
                   <dt className="text-[10px] font-bold uppercase text-slate-500">{label}</dt>
@@ -505,11 +515,12 @@ function PoDrawer({ poNumber, onClose }) {
                   <tr>
                     <th className="px-3 py-2">#</th><th className="px-3 py-2">ASIN</th><th className="px-3 py-2">SKU</th><th className="px-3 py-2 text-right">Quantity</th>
                     <th className="px-3 py-2 text-right">Unit cost</th><th className="px-3 py-2 text-right">Total</th><th className="px-3 py-2">Product</th>
+                    <th className="px-3 py-2">Availability</th><th className="px-3 py-2 text-right">Accepted</th><th className="px-3 py-2 text-right">ASN</th><th className="px-3 py-2 text-right">Received</th><th className="px-3 py-2 text-right">Remaining</th><th className="px-3 py-2">Expected</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y">
                   {d.items.map((i) => (
-                    <tr key={i.id} className={i.recipe_id ? '' : 'bg-amber-50/50'}>
+                    <tr key={i.id} className={`${i.recipe_id ? '' : 'bg-amber-50/50'} ${/cancel/i.test(i.availability || '') ? 'text-slate-400' : ''}`}>
                       <td className="px-3 py-2 text-slate-500">{i.item_seq}</td>
                       <td className="px-3 py-2 font-mono">{i.asin || '—'}</td>
                       <td className="px-3 py-2 font-mono">{i.vendor_sku || '—'}</td>
@@ -520,17 +531,24 @@ function PoDrawer({ poNumber, onClose }) {
                         {i.recipe_id
                           ? productLabel(i)
                           : <span className="inline-flex items-center gap-1 font-bold text-rose-700"><AlertTriangle size={12} /> Not mapped</span>}
+                        {i.product_name && <span className="block text-[10px] text-slate-400 max-w-[14rem] truncate" title={i.product_name}>{i.product_name}</span>}
                       </td>
+                      <td className="px-3 py-2">{i.availability || '—'}</td>
+                      <td className="px-3 py-2 text-right tabular-nums">{i.accepted_qty ?? '—'}</td>
+                      <td className="px-3 py-2 text-right tabular-nums">{i.asn_qty ?? '—'}</td>
+                      <td className="px-3 py-2 text-right tabular-nums">{i.received_qty ?? '—'}</td>
+                      <td className="px-3 py-2 text-right tabular-nums">{i.remaining_qty ?? '—'}</td>
+                      <td className="px-3 py-2 whitespace-nowrap">{day(i.expected_date)}</td>
                     </tr>
                   ))}
-                  {d.items.length === 0 && <tr><td colSpan={7} className="px-3 py-6 text-center text-slate-400">This purchase order has no items.</td></tr>}
+                  {d.items.length === 0 && <tr><td colSpan={13} className="px-3 py-6 text-center text-slate-400">This purchase order has no items.</td></tr>}
                 </tbody>
                 {total != null && d.items.length > 0 && (
                   <tfoot>
                     <tr className="border-t font-bold">
                       <td colSpan={5} className="px-3 py-2 text-right">PO total</td>
                       <td className="px-3 py-2 text-right tabular-nums whitespace-nowrap">{price(total, currencies[0])}</td>
-                      <td />
+                      <td colSpan={7} />
                     </tr>
                   </tfoot>
                 )}
@@ -558,7 +576,7 @@ function SkuMapping({ unmappedSkus, showToast }) {
   const qc = useQueryClient();
   const [form, setForm] = useState(null);
   const [editing, setEditing] = useState(false);
-  const map = useQuery({ queryKey: ['amazon', 'item-map'], queryFn: () => amazonAPI.getItemMap().then((r) => r.data) });
+  const map = useQuery({ queryKey: ['amazon', 'item-map'], queryFn: () => amazonAPI.getItemMap({ unmapped: 'true' }).then((r) => r.data) });
   const recipes = useQuery({ queryKey: ['recipes', 'options'], queryFn: () => recipesAPI.options().then((r) => r.data) });
   const save = useMutation({
     mutationFn: (data) => amazonAPI.saveItemMap(data).then((r) => r.data),
@@ -570,16 +588,19 @@ function SkuMapping({ unmappedSkus, showToast }) {
     onError: (e) => showToast(errorMessage(e, 'Could not save the mapping'), 'error')
   });
 
-  const mappedSkus = new Set((map.data || []).map((m) => m.vendor_sku));
+  const mappedSkus = new Set((map.data?.mappings || []).map((m) => m.vendor_sku));
   const pending = unmappedSkus.filter((s) => !mappedSkus.has(s));
+  // SKUs seen on imported / synced PO items, with a size guessed from the model number (AMZA 575g, AMZB 312g). Never saved by itself.
+  const seen = (map.data?.unmapped || []).filter((u) => !pending.includes(u.vendor_sku));
   const set = (field) => (e) => setForm((f) => ({ ...f, [field]: e.target.value }));
   const upcErr = form && upcError(form.upc.trim());
   const caseErr = form && caseError(String(form.units_per_case).trim());
 
-  const startNew = (sku = '') => {
+  const startNew = (sku = '', suggestion = {}) => {
     setEditing(false);
     // The sync reports items without a vendor SKU as "ASIN <asin>".
-    setForm(sku.startsWith('ASIN ') ? { ...emptyForm, asin: sku.slice(5) } : { ...emptyForm, vendor_sku: sku });
+    const base = { ...emptyForm, ...(suggestion.asin ? { asin: suggestion.asin } : {}), ...(suggestion.format ? { format: suggestion.format } : {}) };
+    setForm(sku.startsWith('ASIN ') ? { ...base, asin: sku.slice(5) } : { ...base, vendor_sku: sku });
   };
   const startEdit = (m) => {
     setEditing(true);
@@ -610,6 +631,20 @@ function SkuMapping({ unmappedSkus, showToast }) {
           <div className="flex flex-wrap gap-1.5">
             {pending.map((s) => (
               <button key={s} onClick={() => startNew(s)} className="font-mono px-2 py-1 bg-white border border-amber-300 rounded-md hover:bg-amber-100">{s}</button>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {seen.length > 0 && (
+        <div className="text-xs bg-amber-50 border border-amber-200 rounded-lg px-3 py-2 space-y-2">
+          <p className="font-bold text-amber-800 flex items-center gap-1"><AlertTriangle size={14} /> Seen on purchase orders, not mapped. Click one: the size is suggested from the model number, nothing is saved until you press Save.</p>
+          <div className="flex flex-wrap gap-1.5">
+            {seen.map((u) => (
+              <button key={u.vendor_sku} onClick={() => startNew(u.vendor_sku, { asin: u.asin, format: u.suggested_format })} title={u.product_name || ''}
+                className="font-mono px-2 py-1 bg-white border border-amber-300 rounded-md hover:bg-amber-100">
+                {u.vendor_sku} <span className="text-amber-700">{u.suggested_format ? `→ ${u.suggested_format}?` : '(no suggestion)'}</span>
+              </button>
             ))}
           </div>
         </div>
@@ -677,7 +712,7 @@ function SkuMapping({ unmappedSkus, showToast }) {
               </tr>
             </thead>
             <tbody className="divide-y">
-              {map.data.map((m) => (
+              {map.data.mappings.map((m) => (
                 <tr key={m.vendor_sku}>
                   <td className="px-3 py-2 font-mono font-bold">{m.vendor_sku}</td>
                   <td className="px-3 py-2 font-mono">{m.asin || '—'}</td>
@@ -690,7 +725,7 @@ function SkuMapping({ unmappedSkus, showToast }) {
                   </td>
                 </tr>
               ))}
-              {map.data.length === 0 && <tr><td colSpan={7} className="px-3 py-6 text-center text-slate-400">No SKUs mapped yet.</td></tr>}
+              {map.data.mappings.length === 0 && <tr><td colSpan={7} className="px-3 py-6 text-center text-slate-400">No SKUs mapped yet.</td></tr>}
             </tbody>
           </table>
         </div>
