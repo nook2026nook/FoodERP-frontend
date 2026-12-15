@@ -726,6 +726,9 @@ function PackagingScreen({ batches, batchNumber, setBatchNumber, canEdit, showTo
   const [employees, setEmployees] = useState(['', '', '', '']);
   const [runs, setRuns] = useState([]);
   const [saving, setSaving] = useState(false);
+  // Best before date of the batch: 'keep' = as saved at Baking, 'set' = typed here, 'rule' = back to the 27th rule.
+  const [bbdMode, setBbdMode] = useState('keep');
+  const [bbdTyped, setBbdTyped] = useState('');
 
   const groups = useMemo(() => {
     const grouped = new Map();
@@ -747,8 +750,19 @@ function PackagingScreen({ batches, batchNumber, setBatchNumber, canEdit, showTo
     setPackagingDate(first.packaging_date ? String(first.packaging_date).slice(0, 10) : todayIso());
     setEmployees(employeesFor(first.packaging_employees || []));
     setRuns(selectedGroup.rows.map(packagingRunFrom));
+    setBbdMode('keep');
+    setBbdTyped('');
     // eslint-disable-next-line react-hooks/exhaustive-deps -- selectedGroup is derived from these two
   }, [batchNumber, batches]);
+
+  // The flavors of one batch number share a date unless someone typed different ones; 'mixed' says so.
+  const groupDates = (rows) => [...new Set(rows.map((run) => dateOnly(run.best_before_date)).filter(Boolean))];
+  const ruleDate = selectedGroup ? bestBeforeFor(dateOnly(selectedGroup.rows[0].production_date)) : '';
+  const savedDates = selectedGroup ? groupDates(selectedGroup.rows) : [];
+  const bbdValue = bbdMode === 'set' ? bbdTyped : bbdMode === 'rule' ? ruleDate : (savedDates[0] || ruleDate);
+  const bbdManual = bbdMode === 'set' || (bbdMode === 'keep' && Boolean(selectedGroup?.rows.some((run) => run.best_before_manual)));
+  // Sent with the packaging save: left out = keep, a date = typed, null = back to the rule.
+  const bbdPayload = bbdMode === 'set' && bbdTyped ? { best_before_date: bbdTyped } : bbdMode === 'rule' ? { best_before_date: null } : {};
 
   // Functional updates also get the other rows, so lot suggestions can skip what they use.
   const updateRun = (index, next) => setRuns((current) => current.map((run, i) => (
@@ -775,6 +789,7 @@ function PackagingScreen({ batches, batchNumber, setBatchNumber, canEdit, showTo
           bags_575g: parseInt(run.bags_575g, 10) || 0,
           boxes_312g: parseInt(run.boxes_312g, 10) || 0,
           bags_312g: parseInt(run.bags_312g, 10) || 0,
+          ...bbdPayload,
           splits: splitsPayload(run.splits)
         }))
       }));
@@ -794,26 +809,36 @@ function PackagingScreen({ batches, batchNumber, setBatchNumber, canEdit, showTo
         <p className="mt-0.5 text-[11px] text-blue-100">Choose a baking batch to load all of its flavors and package them together.</p>
       </div>
       <div className="space-y-4 border-b border-blue-200 bg-blue-50/70 p-5">
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
           <Field label="Batch # (from Baking) *" htmlFor="pk-batch">
             <select id="pk-batch" value={batchNumber} onChange={(e) => setBatchNumber(e.target.value)} className={`${inputClass} font-mono font-bold`}>
               <option value="">Select saved baking batch…</option>
-              {groups.map((group) => (
-                <option key={group.number} value={group.number}>
-                  {group.number} ({group.rows.length} flavor{group.rows.length === 1 ? '' : 's'}: {group.rows.map((run) => run.recipe_name).join(', ')})
-                </option>
-              ))}
+              {groups.map((group) => {
+                const dates = groupDates(group.rows);
+                return (
+                  <option key={group.number} value={group.number}>
+                    {group.number} | BB: {dates.length === 1 ? dates[0] : dates.length > 1 ? 'mixed' : '—'} ({group.rows.length} flavor{group.rows.length === 1 ? '' : 's'}: {group.rows.map((run) => run.recipe_name).join(', ')})
+                  </option>
+                );
+              })}
             </select>
+          </Field>
+          <Field label={<>Best before date {bbdManual && <span className="ml-1 rounded bg-amber-200 px-1.5 py-0.5 text-[9px] font-black normal-case text-amber-900">manual</span>}</>} htmlFor="pk-bbd">
+            <input id="pk-bbd" type="date" value={bbdValue} disabled={!canEdit || !selectedGroup} aria-describedby="pk-bbd-help" className={inputClass}
+              onChange={(e) => { setBbdTyped(e.target.value); setBbdMode(e.target.value ? 'set' : 'rule'); }} />
+            <span id="pk-bbd-help" className="mt-1 flex flex-wrap gap-2 text-[10px] text-blue-900">
+              {!selectedGroup ? 'Choose a batch first.'
+                : bbdMode === 'keep' && savedDates.length > 1
+                  ? <>The flavors have different dates ({savedDates.join(', ')}); typing one sets them all. {canEdit && <button type="button" onClick={() => setBbdMode('rule')} className="font-bold underline">Reset to rule</button>}</>
+                  : bbdManual
+                    ? <>Typed in; rule would give {ruleDate || '—'}. {canEdit && <button type="button" onClick={() => setBbdMode('rule')} className="font-bold underline">Reset to rule</button>}</>
+                    : bbdMode === 'rule' ? `Back to the rule (${ruleDate}); saved with the packaging.`
+                      : 'The 27th of the production month, one year later.'}
+            </span>
           </Field>
           <Field label="Packaging date *" htmlFor="pk-date">
             <input id="pk-date" type="date" value={packagingDate} onChange={(e) => setPackagingDate(e.target.value)} className={inputClass} disabled={!canEdit} required />
           </Field>
-          {selectedGroup && (
-            <Field label="Best before date (from Baking)" htmlFor="pk-bbd">
-              <input id="pk-bbd" readOnly value={[...new Set(selectedGroup.rows.map((run) => dateOnly(run.best_before_date)))].join(', ') || '—'}
-                className={`${inputClass} bg-slate-50 font-mono`} />
-            </Field>
-          )}
         </div>
         <div>
           <label className="mb-1.5 block text-xs font-extrabold uppercase text-blue-950">Employees who worked on packaging *</label>
@@ -882,11 +907,11 @@ function BatchLog({ batches, canEdit, canQuality, onEditBaking, onPackaging, onS
 
   const exportCSV = () => {
     const rows = [[
-      'Batch Number', 'Production Date', 'Best Before Date', 'Formulation', 'Bins Count', 'Batches Count', '575g Boxes', '575g Bags', '312g Boxes', '312g Bags',
+      'Batch Number', 'Best Before Date', 'Production Date', 'Formulation', 'Bins Count', 'Batches Count', '575g Boxes', '575g Bags', '312g Boxes', '312g Bags',
       'Gross Material Cost ($)', 'Packaging Cost ($)', 'Gross Production Cost ($)', 'Less Wastage Cost ($)', 'Net Production Cost ($)', 'Status'
     ]];
     filtered.forEach((b) => rows.push([
-      b.batch_number, String(b.production_date).slice(0, 10), dateOnly(b.best_before_date), b.recipe_name, Number(b.bins_count), Number(b.bins_count) / 2,
+      b.batch_number, dateOnly(b.best_before_date), String(b.production_date).slice(0, 10), b.recipe_name, Number(b.bins_count), Number(b.bins_count) / 2,
       b.boxes_575g ?? 0, b.bags_575g ?? 0, b.boxes_312g ?? 0, b.bags_312g ?? 0,
       Number(b.gross_material_cost || 0).toFixed(2), Number(b.packaging_cost || 0).toFixed(2), Number(b.gross_production_cost || 0).toFixed(2),
       Number(b.wastage_cost || 0).toFixed(2), Number(b.net_production_cost || 0).toFixed(2), b.status

@@ -145,7 +145,9 @@ export const shipmentsAPI = {
   // Map one invoice line to a production batch (format = 575g/312g stock of that batch).
   mapLineBatch: (lineId, data) => api.put(`/shipments/lines/${lineId}/batch`, data),
   allocateLine: (lineId) => api.post(`/shipments/lines/${lineId}/allocate`, {}),
-  releaseLine: (lineId) => api.post(`/shipments/lines/${lineId}/release`, {})
+  releaseLine: (lineId) => api.post(`/shipments/lines/${lineId}/release`, {}),
+  // Takes a line's stock back (admin or shipping clerk); resetProduct also clears its recipe, size and unit (QuickBooks lines).
+  unmapLine: (lineId, resetProduct = false) => api.post(`/shipments/lines/${lineId}/unmap`, resetProduct ? { reset_product: true } : {})
 };
 
 // Finished goods (ready-to-ship) endpoints
@@ -187,7 +189,10 @@ export const qboAPI = {
   getItems: () => api.get('/qbo/items'),
   getItemMappings: () => api.get('/qbo/item-mappings'),
   createMapping: (data) => api.post('/qbo/item-mappings', data),
+  updateMapping: (id, data) => api.put(`/qbo/item-mappings/${id}`, data),
   deleteMapping: (id) => api.delete(`/qbo/item-mappings/${id}`),
+  // Put a corrected mapping on invoice lines already synced; dryRun only reports what would change.
+  reapplyMapping: (id, dryRun) => api.post(`/qbo/item-mappings/${id}/reapply`, {}, { params: { dryRun: dryRun ? 'true' : 'false' } }),
   getSyncLog: () => api.get('/qbo/sync-log'),
   openLines: () => api.get('/shipments/open-lines'),
   allocateLine: (lineId, batchId) => api.post(`/shipments/lines/${lineId}/allocate`, { batch_id: batchId || null }),

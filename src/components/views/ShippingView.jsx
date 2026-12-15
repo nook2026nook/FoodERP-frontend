@@ -1,8 +1,9 @@
 import { Fragment, useCallback, useEffect, useMemo, useState } from 'react';
-import { Database, Search, Trash2 } from 'lucide-react';
-import { inventoryAPI, shipmentsAPI, errorMessage } from '../../api/client';
+import { AlertTriangle, Database, Search, Trash2 } from 'lucide-react';
+import { inventoryAPI, qboAPI, shipmentsAPI, errorMessage } from '../../api/client';
 import { Card, Field, downloadCsv, inputClass, todayIso } from '../ui';
 import QuickBooksPanel from '../QuickBooksPanel';
+import { ReapplyDialog } from '../modals/QboMappingModal';
 import ExportDropdownMenu, { usePageExport } from '../PageExport';
 
 const EDIT_ROLES = ['Administrator', 'Shipping Clerk'];
@@ -11,6 +12,7 @@ const noFilters = { search: '', from: '', to: '', source: '', attention: false }
 const needsAttention = (s) => s.lines.some((l) => l.allocation_status !== 'allocated');
 const unitLabel = (n, unitType) => (unitType === 'bag' ? (n === 1 ? 'bag' : 'bags') : (n === 1 ? 'box' : 'boxes'));
 const lineFlavor = (l) => (l.recipe_name ? `${l.recipe_name}${l.format ? ` ${l.format}` : ''}` : l.product_description) || 'Unmapped product';
+const UNIT_NAME = { box: 'box of 12', bag: 'single bag' };
 const LINE_STATUS = {
   allocated: ['Mapped', 'text-emerald-700 bg-emerald-50'],
   partial: ['Partial', 'text-amber-700 bg-amber-50'],
@@ -30,6 +32,8 @@ export default function ShippingView({ currentUserRole, showToast }) {
   const [saving, setSaving] = useState(false);
   const [filters, setFilters] = useState(noFilters);
   const setFilter = (field, value) => setFilters((f) => ({ ...f, [field]: value }));
+  const [mappings, setMappings] = useState({});  // QuickBooks item id -> its current mapping
+  const [reapply, setReapply] = useState(null);  // mapping whose invoice lines are being re-applied
 
   const load = useCallback(async () => {
     try {
@@ -39,6 +43,11 @@ export default function ShippingView({ currentUserRole, showToast }) {
     } catch (e) {
       showToast(errorMessage(e, 'Failed to load shipping data'), 'error');
     }
+    // Used only to spot lines still showing an older version of their mapping; the page works without it.
+    try {
+      const { data } = await qboAPI.getItemMappings();
+      setMappings(Object.fromEntries(data.map((m) => [m.qbo_item_id, m])));
+    } catch { setMappings({}); }
   }, [showToast]);
 
   useEffect(() => { load(); }, [load]);
@@ -161,10 +170,16 @@ export default function ShippingView({ currentUserRole, showToast }) {
     }
   };
 
+  // The mapping was edited after this QuickBooks line was synced: the line still shows the old product.
+  const mappingChanged = (l) => {
+    const m = l.qbo_item_id ? mappings[l.qbo_item_id] : null;
+    return Boolean(m) && (l.recipe_id !== m.recipe_id || l.format !== m.format || l.unit_type !== m.unit_type);
+  };
+
   const unmapLine = async (l) => {
     setBusyLine(l.id);
     try {
-      await shipmentsAPI.releaseLine(l.id);
+      await shipmentsAPI.unmapLine(l.id);
       showToast('Batch mapping removed; stock returned to the batch');
       await load();
     } catch (err) {
@@ -205,6 +220,9 @@ export default function ShippingView({ currentUserRole, showToast }) {
   return (
     <div className="space-y-6 max-w-6xl">
       <QuickBooksPanel currentUserRole={currentUserRole} showToast={showToast} onSynced={load} />
+      {reapply && (
+        <ReapplyDialog mapping={reapply} showToast={showToast} onClose={() => { setReapply(null); load(); }} />
+      )}
 
       {canEdit && (
         <Card title="Log Customer Shipment">
@@ -396,9 +414,21 @@ export default function ShippingView({ currentUserRole, showToast }) {
                             <div className="flex items-center gap-1.5">
                               <span className={`h-2 w-2 rounded-full flex-shrink-0 ${l.allocation_status === 'allocated' ? 'bg-emerald-500' : 'bg-rose-500'}`} />
                               <span className="font-extrabold text-slate-800">{lineFlavor(l)}</span>
+                              {l.recipe_name && l.unit_type && (
+                                <span className="text-[10px] font-semibold text-slate-500 bg-slate-100 rounded px-1.5 py-0.5">{UNIT_NAME[l.unit_type]}</span>
+                              )}
                             </div>
                             {l.recipe_name && l.product_description && (
                               <div className="pl-3.5 text-[10px] text-slate-400">QB item: {l.product_description}</div>
+                            )}
+                            {mappingChanged(l) && (
+                              <div className="pl-3.5 mt-0.5 flex flex-wrap items-center gap-1 text-[10px] font-bold text-amber-800">
+                                <AlertTriangle size={11} />
+                                {canEdit ? (
+                                  <button type="button" onClick={() => setReapply(mappings[l.qbo_item_id])} className="underline">Mapping changed — re-apply</button>
+                                ) : <span>Mapping changed — ask an administrator to re-apply</span>}
+                                <span className="font-normal text-slate-500">now {mappings[l.qbo_item_id].recipe_name} {mappings[l.qbo_item_id].format}, {UNIT_NAME[mappings[l.qbo_item_id].unit_type]}</span>
+                              </div>
                             )}
                           </td>
                           <td className="p-2.5 text-slate-400 text-[11px] whitespace-nowrap">{String(s.shipped_at).slice(0, 10)}</td>
@@ -442,7 +472,7 @@ export default function ShippingView({ currentUserRole, showToast }) {
                           </td>
                           {canEdit && (
                             <td className="p-2.5 text-center whitespace-nowrap no-print">
-                              {isAdmin && l.allocations.length > 0 && (
+                              {l.allocations.length > 0 && (
                                 <button type="button" onClick={() => unmapLine(l)} disabled={busyLine === l.id}
                                   className="text-[10px] text-slate-400 hover:text-rose-600 font-medium underline">
                                   unmap
