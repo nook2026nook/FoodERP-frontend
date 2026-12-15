@@ -17,6 +17,7 @@ const ITEMS = [
   { id: 'receiving', section: 'plant', icon: 'Download', label: 'Receive Ingredients (Dock)', color: 'emerald' },
   { id: 'recipes', section: 'plant', icon: 'FlaskConical', label: 'Formulations & Costing', badge: 'A–Z', color: 'emerald' },
   { id: 'production_planning', section: 'plant', icon: 'Calculator', label: 'Production Planning', color: 'emerald' },
+  { id: 'future_forecast', section: 'plant', icon: 'TrendingUp', label: 'Future Demand & Forecast', color: 'emerald' },
   { id: 'production', section: 'plant', icon: 'Cpu', label: 'Production & Packaging', color: 'emerald' },
   { id: 'ready_to_ship', section: 'plant', icon: 'PackageCheck', label: 'Ready to Ship Inventory', color: 'blue' },
   { id: 'shipping', section: 'plant', icon: 'Send', label: 'Shipping & QuickBooks', color: 'emerald' },

@@ -16,6 +16,7 @@ import ReceivingView from './components/views/ReceivingView';
 import RecipesView from './components/views/RecipesView';
 import ProductionView from './components/views/ProductionView';
 import ProductionPlanningView from './components/views/ProductionPlanningView';
+import ForecastView from './components/views/ForecastView';
 import ShippingView from './components/views/ShippingView';
 import AmazonView from './components/views/AmazonView';
 import ReadyToShipView from './components/views/ReadyToShipView';
@@ -77,7 +78,7 @@ function App() {
 
   const menuList = currentUser
     ? (currentUser.role === 'Administrator'
-      ? ['dashboard', 'ingredients_hub', 'receiving', 'recipes', 'production_planning', 'production', 'ready_to_ship', 'shipping', 'reports', 'wastage', 'recall', 'help']
+      ? ['dashboard', 'ingredients_hub', 'receiving', 'recipes', 'production_planning', 'production', 'ready_to_ship', 'shipping', 'reports', 'wastage', 'recall', 'future_forecast', 'help']
       : (currentUser.allowedMenus || []))
     : [];
   // Amazon is part of Shipping: same permission, its own screen.
@@ -273,6 +274,10 @@ function App() {
                 showToast('Plan transferred to Baking. Enter the batch # and employees, review lots, then save.');
               }}
             />
+          )}
+
+          {allowedMenus.includes('future_forecast') && activeTab === 'future_forecast' && (
+            <ForecastView showToast={showToast} />
           )}
 
           {allowedMenus.includes('production') && activeTab === 'production' && (

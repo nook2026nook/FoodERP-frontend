@@ -56,6 +56,18 @@ export const authAPI = {
     api.post('/auth/change-password', { currentPassword, newPassword }, { keepSessionOn401: true })
 };
 
+// Future demand & material forecast (menu 'future_forecast'). params: { horizon, lookback_days, growth_pct, basis }.
+export const forecastAPI = {
+  get: (params) => api.get('/forecast', { params }),
+  // The CSV as text (an error still arrives as JSON, parsed here so errorMessage() can read it).
+  exportCsv: (params) => api.get('/forecast/export.csv', { params, responseType: 'text' }).catch((e) => {
+    if (typeof e.response?.data === 'string') {
+      try { e.response.data = JSON.parse(e.response.data); } catch { /* not JSON: keep the text */ }
+    }
+    throw e;
+  })
+};
+
 // The logged-in user's own settings.
 export const usersAPI = {
   // Sidebar order: an array of menu ids; null or [] goes back to the default order.
