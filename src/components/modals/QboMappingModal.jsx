@@ -13,7 +13,7 @@ export default function QboMappingModal({ showToast, onClose }) {
       <div className="bg-white rounded-2xl max-w-5xl w-full max-h-[90vh] overflow-y-auto p-6 shadow-2xl border border-slate-200 space-y-4">
         <div className="flex items-center justify-between border-b pb-3">
           <h3 className="font-bold text-slate-800 text-sm uppercase tracking-wide">QuickBooks Item Mapping</h3>
-          <button onClick={onClose} className="text-slate-400 hover:text-slate-600" aria-label="Close"><X size={20} /></button>
+          <button onClick={onClose} className="text-slate-500 hover:text-slate-600" aria-label="Close"><X size={20} /></button>
         </div>
         <div className="flex bg-slate-100 p-1 rounded-xl w-fit">
           {[['items', 'Products'], ['lines', 'Lines Needing Attention']].map(([id, label]) => (
@@ -33,7 +33,7 @@ export function ReapplyDialog({ mapping, showToast, onClose }) {
       <div className="bg-white rounded-2xl max-w-4xl w-full max-h-[90vh] overflow-y-auto p-6 shadow-2xl border border-slate-200 space-y-4">
         <div className="flex items-center justify-between border-b pb-3">
           <h3 className="font-bold text-slate-800 text-sm uppercase tracking-wide">Re-apply QuickBooks mapping</h3>
-          <button onClick={onClose} className="text-slate-400 hover:text-slate-600" aria-label="Close"><X size={20} /></button>
+          <button onClick={onClose} className="text-slate-500 hover:text-slate-600" aria-label="Close"><X size={20} /></button>
         </div>
         <ReapplyPanel mapping={mapping} showToast={showToast} onClose={onClose} />
       </div>
@@ -341,9 +341,9 @@ function ItemMapping({ showToast }) {
                       <td className="px-3 py-2 text-right whitespace-nowrap">
                         {mapped ? (
                           <>
-                            <button onClick={() => startEdit(item)} className="p-1 text-slate-400 hover:text-slate-800" aria-label={`Edit mapping for ${item.name}`} title="Edit"><Pencil size={14} /></button>
-                            <button onClick={() => setPanel({ id: mapped.id, qbo_item_name: mapped.qbo_item_name })} className="p-1 text-slate-400 hover:text-slate-800" aria-label={`Re-apply mapping for ${item.name}`} title="Re-apply to synced invoice lines"><RefreshCw size={14} /></button>
-                            <button onClick={() => remove(item)} className="p-1 text-slate-400 hover:text-red-600" aria-label={`Remove mapping for ${item.name}`} title="Delete"><Trash2 size={14} /></button>
+                            <button onClick={() => startEdit(item)} className="p-1 text-slate-500 hover:text-slate-800" aria-label={`Edit mapping for ${item.name}`} title="Edit"><Pencil size={14} /></button>
+                            <button onClick={() => setPanel({ id: mapped.id, qbo_item_name: mapped.qbo_item_name })} className="p-1 text-slate-500 hover:text-slate-800" aria-label={`Re-apply mapping for ${item.name}`} title="Re-apply to synced invoice lines"><RefreshCw size={14} /></button>
+                            <button onClick={() => remove(item)} className="p-1 text-slate-500 hover:text-red-600" aria-label={`Remove mapping for ${item.name}`} title="Delete"><Trash2 size={14} /></button>
                           </>
                         ) : (
                           <button onClick={() => startEdit(item)} className="px-3 py-1.5 text-[11px] font-bold bg-slate-900 text-white rounded-lg">Map</button>
@@ -354,7 +354,7 @@ function ItemMapping({ showToast }) {
                 </tr>
               );
             })}
-            {shown.length === 0 && <tr><td colSpan={5} className="px-3 py-6 text-center text-slate-400">No products match.</td></tr>}
+            {shown.length === 0 && <tr><td colSpan={5} className="px-3 py-6 text-center text-slate-500">No products match.</td></tr>}
           </tbody>
         </table>
       </div>

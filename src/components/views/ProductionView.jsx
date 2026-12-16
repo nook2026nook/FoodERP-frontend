@@ -646,7 +646,7 @@ function PackagingRunEditor({ row, onChange, canEdit }) {
             />
           </div>
         ))}
-        {row.result && !requirements.length && <span className="text-xs text-slate-400">No packaging materials required.</span>}
+        {row.result && !requirements.length && <span className="text-xs text-slate-500">No packaging materials required.</span>}
       </td>
       {[
         ['boxes_575g', 'bags_575g', 'border-r bg-indigo-50/30'],
@@ -697,22 +697,22 @@ function GroupReconciliationPanel({ batchNumber, runs }) {
       </div>
       <div className="grid grid-cols-1 gap-3 text-xs sm:grid-cols-3">
         <div className="rounded-xl border border-slate-700 bg-slate-800/80 p-3">
-          <span className="block text-[10px] font-bold uppercase text-slate-400">Theoretical batch dough</span>
+          <span className="block text-[10px] font-bold uppercase text-slate-500">Theoretical batch dough</span>
           <b className="text-base">{fmt(theoretical, 0)} g</b>
         </div>
         <div className="rounded-xl border border-slate-700 bg-slate-800/80 p-3">
-          <span className="block text-[10px] font-bold uppercase text-slate-400">Total packaged weight</span>
+          <span className="block text-[10px] font-bold uppercase text-slate-500">Total packaged weight</span>
           <b className="text-base text-emerald-400">{fmt(packaged, 0)} g</b>
         </div>
         <div className={`rounded-xl border p-3 ${varianceTone}`}>
-          <span className="block text-[10px] font-bold uppercase text-slate-400">Live variance</span>
+          <span className="block text-[10px] font-bold uppercase text-slate-500">Live variance</span>
           <b className="text-base">{delta > 0 ? '+' : ''}{fmt(delta, 0)} g · {variance}</b>
         </div>
       </div>
       <div className="grid grid-cols-2 gap-3 text-xs sm:grid-cols-4">
         {[['Gross material', grossMaterial], ['Packaging materials', packagingCost], ['Less wastage', -wastage], ['Net production cost', net]].map(([label, value]) => (
           <div key={label} className="rounded-xl border border-slate-700 bg-slate-800/70 p-3">
-            <span className="block text-[10px] font-bold uppercase text-slate-400">{label}</span>
+            <span className="block text-[10px] font-bold uppercase text-slate-500">{label}</span>
             <b className="font-mono">{money(value)}</b>
           </div>
         ))}
@@ -970,7 +970,7 @@ function BatchLog({ batches, canEdit, canQuality, onEditBaking, onPackaging, onS
               <tr key={b.id} className="hover:bg-slate-50">
                 <td className="px-4 py-3">
                   <div className="font-mono font-bold text-slate-900">{b.batch_number}</div>
-                  <div className="text-[10px] text-slate-400">{String(b.production_date).slice(0, 10)}</div>
+                  <div className="text-[10px] text-slate-500">{String(b.production_date).slice(0, 10)}</div>
                   <div className="text-[10px] text-slate-500">BBD {dateOnly(b.best_before_date) || '—'}{b.best_before_manual ? ' (manual)' : ''}</div>
                   {batchGroup.length > 1 && <div className="text-[10px] font-bold text-amber-700">{batchGroup.length} formulations in batch</div>}
                 </td>
@@ -980,7 +980,7 @@ function BatchLog({ batches, canEdit, canQuality, onEditBaking, onPackaging, onS
                 </td>
                 <td className="px-4 py-3 text-right font-mono font-semibold text-slate-700 whitespace-nowrap">
                   <div>{money(b.gross_production_cost)}</div>
-                  <div className="text-[10px] text-slate-400 font-sans">
+                  <div className="text-[10px] text-slate-500 font-sans">
                     Mat: {money(b.gross_material_cost)}{b.packaged_at ? ` + Pkg: ${money(b.packaging_cost)}` : ''}
                   </div>
                 </td>
@@ -1002,7 +1002,7 @@ function BatchLog({ batches, canEdit, canQuality, onEditBaking, onPackaging, onS
                       </div>
                     </>
                   ) : (
-                    <span className="text-slate-400 italic">Pending Packaging</span>
+                    <span className="text-slate-500 italic">Pending Packaging</span>
                   )}
                 </td>
                 <td className="px-4 py-3"><StatusPill status={b.status} /></td>
@@ -1035,7 +1035,7 @@ function BatchLog({ batches, canEdit, canQuality, onEditBaking, onPackaging, onS
             })}
             {filtered.length === 0 && (
               <tr>
-                <td colSpan={9} className="text-center py-8 text-slate-400">
+                <td colSpan={9} className="text-center py-8 text-slate-500">
                   {batches.length === 0 ? 'No production batches yet.' : `No production batches found matching "${searchTerm}".`}
                 </td>
               </tr>

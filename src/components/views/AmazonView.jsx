@@ -224,7 +224,7 @@ function SettingsForm({ data, showToast }) {
                   <td className="pr-2 py-1"><input aria-label={`FC code, row ${n + 1}`} list="amz-fc-codes" maxLength={20} value={r.fc_code} onChange={(e) => setRow(n, 'fc_code', e.target.value)} className={`${inputClass} !w-28 font-mono uppercase`} /></td>
                   <td className="pr-2 py-1"><input aria-label={`Transit days, row ${n + 1}`} type="number" min={0} max={60} step={1} value={r.days} onChange={(e) => setRow(n, 'days', e.target.value)} className={`${inputClass} !w-20`} /></td>
                   <td className="py-1">
-                    <button onClick={() => setTransit((rows) => rows.filter((_, i) => i !== n))} className="p-1 text-slate-400 hover:text-rose-700" aria-label={`Remove row ${n + 1}`}><Trash2 size={13} /></button>
+                    <button onClick={() => setTransit((rows) => rows.filter((_, i) => i !== n))} className="p-1 text-slate-500 hover:text-rose-700" aria-label={`Remove row ${n + 1}`}><Trash2 size={13} /></button>
                     {transitErrors[n] && <span className="ml-2 text-[11px] font-bold text-rose-700">{transitErrors[n]}</span>}
                   </td>
                 </tr>
@@ -366,7 +366,7 @@ function PurchaseOrders({ configured, fileMode, canEdit, showToast, onCreated })
           {STATES.map((s) => <option key={s} value={s}>{s}</option>)}
         </select>
         <div className="relative">
-          <Search size={14} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400" />
+          <Search size={14} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-500" />
           <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search PO number" aria-label="Search PO number" className={`${inputClass} !w-48 pl-8`} />
         </div>
       </div>
@@ -425,7 +425,7 @@ function PurchaseOrders({ configured, fileMode, canEdit, showToast, onCreated })
                     </td>
                     <td className="px-3 py-2">
                       <StateBadge state={po.po_state} />
-                      {po.vc_status && <span className="block text-[10px] text-slate-400">Vendor Central: {po.vc_status}</span>}
+                      {po.vc_status && <span className="block text-[10px] text-slate-500">Vendor Central: {po.vc_status}</span>}
                     </td>
                     <td className="px-3 py-2 whitespace-nowrap">{day(po.po_date)}</td>
                     <td className={`px-3 py-2 whitespace-nowrap ${late ? 'text-rose-700 font-bold' : ''}`}>
@@ -458,7 +458,7 @@ function StateBadge({ state }) {
 }
 
 function MappingBadge({ po }) {
-  if (!po.item_count) return <span className="text-slate-400">No items</span>;
+  if (!po.item_count) return <span className="text-slate-500">No items</span>;
   return po.all_mapped
     ? <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700">All mapped</span>
     : <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-rose-50 text-rose-700">{po.unmapped_count} not mapped</span>;
@@ -482,7 +482,7 @@ function PoDrawer({ poNumber, onClose }) {
             <h3 className="font-bold text-slate-800 text-sm uppercase tracking-wide">Purchase order <span className="font-mono">{poNumber}</span><FileBadge source={d?.source} /></h3>
             {d && <div className="mt-1 flex items-center gap-2"><StateBadge state={d.po_state} />{isLate(d) && <span className="text-[11px] font-bold text-rose-700">Ship window has opened</span>}</div>}
           </div>
-          <button onClick={onClose} className="text-slate-400 hover:text-slate-600" aria-label="Close"><X size={20} /></button>
+          <button onClick={onClose} className="text-slate-500 hover:text-slate-600" aria-label="Close"><X size={20} /></button>
         </div>
 
         {po.isPending && <Spinner label="Loading purchase order…" />}
@@ -520,7 +520,7 @@ function PoDrawer({ poNumber, onClose }) {
                 </thead>
                 <tbody className="divide-y">
                   {d.items.map((i) => (
-                    <tr key={i.id} className={`${i.recipe_id ? '' : 'bg-amber-50/50'} ${/cancel/i.test(i.availability || '') ? 'text-slate-400' : ''}`}>
+                    <tr key={i.id} className={`${i.recipe_id ? '' : 'bg-amber-50/50'} ${/cancel/i.test(i.availability || '') ? 'text-slate-500' : ''}`}>
                       <td className="px-3 py-2 text-slate-500">{i.item_seq}</td>
                       <td className="px-3 py-2 font-mono">{i.asin || '—'}</td>
                       <td className="px-3 py-2 font-mono">{i.vendor_sku || '—'}</td>
@@ -531,7 +531,7 @@ function PoDrawer({ poNumber, onClose }) {
                         {i.recipe_id
                           ? productLabel(i)
                           : <span className="inline-flex items-center gap-1 font-bold text-rose-700"><AlertTriangle size={12} /> Not mapped</span>}
-                        {i.product_name && <span className="block text-[10px] text-slate-400 max-w-[14rem] truncate" title={i.product_name}>{i.product_name}</span>}
+                        {i.product_name && <span className="block text-[10px] text-slate-500 max-w-[14rem] truncate" title={i.product_name}>{i.product_name}</span>}
                       </td>
                       <td className="px-3 py-2">{i.availability || '—'}</td>
                       <td className="px-3 py-2 text-right tabular-nums">{i.accepted_qty ?? '—'}</td>
@@ -541,7 +541,7 @@ function PoDrawer({ poNumber, onClose }) {
                       <td className="px-3 py-2 whitespace-nowrap">{day(i.expected_date)}</td>
                     </tr>
                   ))}
-                  {d.items.length === 0 && <tr><td colSpan={13} className="px-3 py-6 text-center text-slate-400">This purchase order has no items.</td></tr>}
+                  {d.items.length === 0 && <tr><td colSpan={13} className="px-3 py-6 text-center text-slate-500">This purchase order has no items.</td></tr>}
                 </tbody>
                 {total != null && d.items.length > 0 && (
                   <tfoot>
@@ -654,7 +654,7 @@ function SkuMapping({ unmappedSkus, showToast }) {
         <form onSubmit={submit} className="border rounded-xl p-4 bg-slate-50 space-y-3">
           <div className="flex items-center justify-between">
             <h4 className="text-xs font-bold uppercase text-slate-600 flex items-center gap-1"><Settings2 size={14} /> {editing ? `Edit ${form.vendor_sku}` : 'New mapping'}</h4>
-            <button type="button" onClick={() => setForm(null)} className="text-slate-400 hover:text-slate-600" aria-label="Cancel"><X size={18} /></button>
+            <button type="button" onClick={() => setForm(null)} className="text-slate-500 hover:text-slate-600" aria-label="Cancel"><X size={18} /></button>
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <Field label="Vendor SKU" htmlFor="amz-sku">
@@ -721,11 +721,11 @@ function SkuMapping({ unmappedSkus, showToast }) {
                   <td className="px-3 py-2 text-right tabular-nums">{m.units_per_case}</td>
                   <td className="px-3 py-2 text-slate-500">{m.notes || ''}</td>
                   <td className="px-3 py-2 text-right">
-                    <button onClick={() => startEdit(m)} className="p-1 text-slate-400 hover:text-slate-700" aria-label={`Edit mapping for ${m.vendor_sku}`}><Pencil size={14} /></button>
+                    <button onClick={() => startEdit(m)} className="p-1 text-slate-500 hover:text-slate-700" aria-label={`Edit mapping for ${m.vendor_sku}`}><Pencil size={14} /></button>
                   </td>
                 </tr>
               ))}
-              {map.data.mappings.length === 0 && <tr><td colSpan={7} className="px-3 py-6 text-center text-slate-400">No SKUs mapped yet.</td></tr>}
+              {map.data.mappings.length === 0 && <tr><td colSpan={7} className="px-3 py-6 text-center text-slate-500">No SKUs mapped yet.</td></tr>}
             </tbody>
           </table>
         </div>

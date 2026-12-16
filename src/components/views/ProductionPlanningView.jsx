@@ -321,15 +321,15 @@ export default function ProductionPlanningView({ currentUserRole, showToast, can
                 const overridden = line.in_stock_override !== '';
                 return (
                   <tr key={line.key} className="align-top">
-                    <td className="px-3 py-2.5 font-bold text-slate-400">{index + 1}</td>
+                    <td className="px-3 py-2.5 font-bold text-slate-500">{index + 1}</td>
                     <td className="px-3 py-2.5 min-w-[200px]">
-                      <select value={line.recipe_id} onChange={(e) => updateLine(index, { recipe_id: e.target.value })} disabled={locked} className={inputClass}>
+                      <select aria-label="Recipe" value={line.recipe_id} onChange={(e) => updateLine(index, { recipe_id: e.target.value })} disabled={locked} className={inputClass}>
                         {!line.recipe_id && <option value="">Select flavor…</option>}
                         {recipes.map((recipe) => <option key={recipe.id} value={recipe.id}>{recipe.name}</option>)}
                       </select>
                     </td>
                     <td className="px-3 py-2.5 min-w-[170px]">
-                      <select value={line.pack_size} onChange={(e) => updateLine(index, { pack_size: e.target.value })} disabled={locked} className={inputClass}>
+                      <select aria-label="Pack size" value={line.pack_size} onChange={(e) => updateLine(index, { pack_size: e.target.value })} disabled={locked} className={inputClass}>
                         <option value="575">575g Master Box (12 bags)</option>
                         <option value="312">312g Master Box (12 bags)</option>
                       </select>
@@ -372,7 +372,7 @@ export default function ProductionPlanningView({ currentUserRole, showToast, can
 
       {/* Batch schedule */}
       <Card
-        title={<span className="flex items-center gap-2"><Icon name="Cpu" size={18} className="text-blue-600" /> Calculated Batch &amp; Bin Schedule {calculating && <span className="text-[10px] text-slate-400 font-semibold">calculating…</span>}</span>}
+        title={<span className="flex items-center gap-2"><Icon name="Cpu" size={18} className="text-blue-600" /> Calculated Batch &amp; Bin Schedule {calculating && <span className="text-[10px] text-slate-500 font-semibold">calculating…</span>}</span>}
         actions={(
           <div className="flex gap-2 flex-wrap">
             {canEdit && canOpenProduction && (
@@ -390,7 +390,7 @@ export default function ProductionPlanningView({ currentUserRole, showToast, can
       >
         <p className="text-xs text-slate-500">Net weight ÷ (1 − wastage %) ÷ batch size, rounded up to the next half batch (1 bin). Net boxes subtract only <b>released</b> boxes (same stock as Ready to Ship).</p>
         {!flavors.length ? (
-          <div className="p-6 text-center text-xs text-slate-400 border border-dashed rounded-xl">Enter boxes ordered above to see the schedule.</div>
+          <div className="p-6 text-center text-xs text-slate-500 border border-dashed rounded-xl">Enter boxes ordered above to see the schedule.</div>
         ) : (
           <div className="overflow-x-auto border border-slate-200 rounded-xl">
             <table className="w-full text-xs text-left">
@@ -405,12 +405,12 @@ export default function ProductionPlanningView({ currentUserRole, showToast, can
                     <td className="px-3 py-2.5 font-bold text-slate-800">{f.recipe_name}</td>
                     <td className="px-3 py-2.5">{fmt(f.batch_size_kg, 1)} kg</td>
                     <td className="px-3 py-2.5">{f.wastage_percent}%</td>
-                    <td className="px-3 py-2.5">{f.net_boxes_575g + f.net_boxes_312g} <span className="text-slate-400">({f.net_boxes_575g} / {f.net_boxes_312g})</span></td>
+                    <td className="px-3 py-2.5">{f.net_boxes_575g + f.net_boxes_312g} <span className="text-slate-500">({f.net_boxes_575g} / {f.net_boxes_312g})</span></td>
                     <td className="px-3 py-2.5">{f.net_bags}</td>
                     <td className="px-3 py-2.5">{fmt(f.gross_kg, 2)} kg</td>
                     <td className="px-3 py-2.5">{fmt(f.exact_batches, 2)}</td>
                     <td className="px-3 py-2.5 font-black text-emerald-700">{f.scheduled_batches} batches</td>
-                    <td className="px-3 py-2.5 font-black text-blue-700">{f.scheduled_bins} bins <span className="font-semibold text-slate-400">({f.bins_large} / {f.bins_small})</span></td>
+                    <td className="px-3 py-2.5 font-black text-blue-700">{f.scheduled_bins} bins <span className="font-semibold text-slate-500">({f.bins_large} / {f.bins_small})</span></td>
                   </tr>
                 ))}
               </tbody>
@@ -473,7 +473,7 @@ export default function ProductionPlanningView({ currentUserRole, showToast, can
       {showLoad && (
         <Modal title="Saved Production Plans" onClose={() => setShowLoad(false)}>
           {!plans.length ? (
-            <div className="p-6 text-center text-xs text-slate-400">No saved plans yet.</div>
+            <div className="p-6 text-center text-xs text-slate-500">No saved plans yet.</div>
           ) : (
             <div className="space-y-2 max-h-[60vh] overflow-y-auto">
               {plans.map((saved) => (
@@ -486,7 +486,7 @@ export default function ProductionPlanningView({ currentUserRole, showToast, can
                     <div className="text-[11px] text-slate-500">
                       {saved.customer_name || 'No customer'} • PO {saved.po_number || '–'} • {saved.order_lines?.length || 0} line(s) • {saved.order_lines?.map((l) => recipeName(l.recipe_id)).filter(Boolean).slice(0, 3).join(', ')}
                     </div>
-                    <div className="text-[10px] text-slate-400">Saved {new Date(saved.updated_at).toLocaleString()}{saved.updated_by_name ? ` by ${saved.updated_by_name}` : ''}</div>
+                    <div className="text-[10px] text-slate-500">Saved {new Date(saved.updated_at).toLocaleString()}{saved.updated_by_name ? ` by ${saved.updated_by_name}` : ''}</div>
                   </button>
                   {canEdit && (
                     <button type="button" onClick={() => deletePlan(saved)} className="p-1.5 text-slate-300 hover:text-rose-600" aria-label="Delete plan">
@@ -508,7 +508,7 @@ function Kpi({ label, value, note, tone }) {
     <div className="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
       <div className="text-[10px] font-bold uppercase tracking-wide text-slate-500">{label}</div>
       <div className={`text-xl font-black mt-1 ${tone}`}>{value}</div>
-      <div className="text-[10px] text-slate-400 mt-0.5">{note}</div>
+      <div className="text-[10px] text-slate-500 mt-0.5">{note}</div>
     </div>
   );
 }
@@ -541,7 +541,7 @@ function Modal({ title, onClose, children }) {
       <div className="bg-white rounded-2xl max-w-lg w-full p-6 shadow-2xl border border-slate-200 space-y-4">
         <div className="flex items-center justify-between">
           <h4 className="font-bold text-sm text-slate-800">{title}</h4>
-          <button type="button" onClick={onClose} className="text-slate-400 hover:text-slate-600" aria-label="Close"><Icon name="X" size={18} /></button>
+          <button type="button" onClick={onClose} className="text-slate-500 hover:text-slate-600" aria-label="Close"><Icon name="X" size={18} /></button>
         </div>
         {children}
       </div>

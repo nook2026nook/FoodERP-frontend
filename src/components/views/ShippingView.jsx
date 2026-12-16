@@ -294,7 +294,7 @@ export default function ShippingView({ currentUserRole, showToast }) {
         <div className="grid grid-cols-2 sm:grid-cols-12 gap-2 items-end">
           <Field label="Search" htmlFor="df-search" className="col-span-2 sm:col-span-4">
             <div className="relative">
-              <Search size={14} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400" aria-hidden="true" />
+              <Search size={14} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-500" aria-hidden="true" />
               <input id="df-search" value={filters.search} onChange={(e) => setFilter('search', e.target.value)} placeholder="Customer, invoice #, product, batch…" className={`${inputClass} pl-8`} />
             </div>
           </Field>
@@ -327,7 +327,7 @@ export default function ShippingView({ currentUserRole, showToast }) {
               QuickBooks Invoices &amp; Product Flavor Lines ({visible.length} {visible.length === 1 ? 'Invoice' : 'Invoices'} &bull; {totalLines} Total Lines)
             </h4>
             <div className="inline-flex items-center gap-1.5 px-3 py-1 bg-white border border-slate-200 rounded-lg text-xs">
-              <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Source:</span>
+              <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wider">Source:</span>
               <Database size={13} className="text-emerald-600" aria-hidden="true" />
               <span className="font-extrabold text-slate-800">Nature&apos;s Mix (QuickBooks Online)</span>
             </div>
@@ -362,7 +362,7 @@ export default function ShippingView({ currentUserRole, showToast }) {
                   <Fragment key={s.id}>
                     {/* Invoice row */}
                     <tr className="bg-slate-50 border-t-2 border-slate-300 font-bold">
-                      <td className="p-3 text-slate-400 font-mono text-[11px] text-center">{invIdx + 1}</td>
+                      <td className="p-3 text-slate-500 font-mono text-[11px] text-center">{invIdx + 1}</td>
                       <td className="p-3 whitespace-nowrap">
                         <span className="px-2.5 py-1 bg-slate-900 text-white rounded-lg text-xs font-mono tracking-wide">{s.invoice_number}</span>
                         <span className="ml-2 text-[10px] text-slate-500 font-semibold">({s.lines.length} {s.lines.length === 1 ? 'flavor' : 'flavors'})</span>
@@ -370,7 +370,7 @@ export default function ShippingView({ currentUserRole, showToast }) {
                       <td className="p-3 font-black text-slate-800">{s.customer_name}</td>
                       <td className="p-3 text-slate-600 whitespace-nowrap">{String(s.shipped_at).slice(0, 10)}</td>
                       <td className="p-3 text-right font-mono font-black text-slate-900 text-sm whitespace-nowrap">
-                        {totalQty} <span className="text-[10px] text-slate-400 font-normal">{units.length === 1 ? unitLabel(totalQty, units[0]) : 'units'}</span>
+                        {totalQty} <span className="text-[10px] text-slate-500 font-normal">{units.length === 1 ? unitLabel(totalQty, units[0]) : 'units'}</span>
                       </td>
                       <td className="p-3 text-[11px] text-slate-500 italic">
                         {single
@@ -387,7 +387,7 @@ export default function ShippingView({ currentUserRole, showToast }) {
                       {canEdit && (
                         <td className="p-3 text-center whitespace-nowrap no-print">
                           {s.source === 'Manual' ? (
-                            <button onClick={() => remove(s)} className="text-slate-400 hover:text-red-600" aria-label={`Delete shipment ${s.invoice_number}`}><Trash2 size={15} /></button>
+                            <button onClick={() => remove(s)} className="text-slate-500 hover:text-red-600" aria-label={`Delete shipment ${s.invoice_number}`}><Trash2 size={15} /></button>
                           ) : open && isAdmin ? (
                             <button type="button" onClick={() => autoMap(s)} title="Map open lines to the oldest released batch of their product"
                               className="px-3 py-1.5 rounded-xl text-[11px] font-bold bg-blue-600 hover:bg-blue-700 text-white">
@@ -407,7 +407,7 @@ export default function ShippingView({ currentUserRole, showToast }) {
                         <tr key={l.id} className="bg-white hover:bg-emerald-50/50 border-l-4 border-l-emerald-500 align-top">
                           <td className="p-2.5 text-slate-300 text-center font-mono text-[10px]">↳</td>
                           <td className="p-2.5 pl-6 font-mono text-[11px] text-slate-500">
-                            <span className="text-slate-400">Line #{lineIdx + 1}</span>
+                            <span className="text-slate-500">Line #{lineIdx + 1}</span>
                             {l.qbo_line_id && <span>: QB-{l.qbo_line_id}</span>}
                           </td>
                           <td className="p-2.5">
@@ -419,7 +419,7 @@ export default function ShippingView({ currentUserRole, showToast }) {
                               )}
                             </div>
                             {l.recipe_name && l.product_description && (
-                              <div className="pl-3.5 text-[10px] text-slate-400">QB item: {l.product_description}</div>
+                              <div className="pl-3.5 text-[10px] text-slate-500">QB item: {l.product_description}</div>
                             )}
                             {mappingChanged(l) && (
                               <div className="pl-3.5 mt-0.5 flex flex-wrap items-center gap-1 text-[10px] font-bold text-amber-800">
@@ -431,9 +431,9 @@ export default function ShippingView({ currentUserRole, showToast }) {
                               </div>
                             )}
                           </td>
-                          <td className="p-2.5 text-slate-400 text-[11px] whitespace-nowrap">{String(s.shipped_at).slice(0, 10)}</td>
+                          <td className="p-2.5 text-slate-500 text-[11px] whitespace-nowrap">{String(s.shipped_at).slice(0, 10)}</td>
                           <td className="p-2.5 text-right font-mono font-bold text-slate-800 whitespace-nowrap">
-                            {l.quantity} <span className="text-[10px] text-slate-400 font-normal">{unitLabel(Number(l.quantity), l.unit_type || 'box')}</span>
+                            {l.quantity} <span className="text-[10px] text-slate-500 font-normal">{unitLabel(Number(l.quantity), l.unit_type || 'box')}</span>
                           </td>
                           <td className="p-2.5">
                             {canEdit ? (
@@ -474,7 +474,7 @@ export default function ShippingView({ currentUserRole, showToast }) {
                             <td className="p-2.5 text-center whitespace-nowrap no-print">
                               {l.allocations.length > 0 && (
                                 <button type="button" onClick={() => unmapLine(l)} disabled={busyLine === l.id}
-                                  className="text-[10px] text-slate-400 hover:text-rose-600 font-medium underline">
+                                  className="text-[10px] text-slate-500 hover:text-rose-600 font-medium underline">
                                   unmap
                                 </button>
                               )}
@@ -487,7 +487,7 @@ export default function ShippingView({ currentUserRole, showToast }) {
                 );
               })}
               {visible.length === 0 && (
-                <tr><td colSpan={canEdit ? 8 : 7} className="text-center py-8 text-slate-400">
+                <tr><td colSpan={canEdit ? 8 : 7} className="text-center py-8 text-slate-500">
                   {shipments.length === 0 ? 'No dispatches recorded yet.' : 'No dispatches match these filters.'}
                 </td></tr>
               )}

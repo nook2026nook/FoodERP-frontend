@@ -13,7 +13,7 @@ const STATUS_STYLES = {
   asn_submitted: 'bg-blue-50 text-blue-700',
   asn_accepted: 'bg-emerald-100 text-emerald-800',
   asn_rejected: 'bg-rose-50 text-rose-700',
-  cancelled: 'bg-slate-100 text-slate-400'
+  cancelled: 'bg-slate-100 text-slate-500'
 };
 
 const STATUS_LABELS = { asn_submitted: 'ASN sent', asn_accepted: 'ASN accepted', asn_rejected: 'ASN rejected' };
@@ -117,16 +117,16 @@ export default function ShipmentsTab({ canEdit, isAdmin, showToast, openId, onOp
                   <td className="px-3 py-2 font-mono">{s.po_numbers.join(', ')}</td>
                   <td className="px-3 py-2 text-right tabular-nums">
                     {s.cartons}
-                    {s.total_cartons_vc != null && <span className="block text-[10px] text-slate-400">Vendor Central: {s.total_cartons_vc}</span>}
+                    {s.total_cartons_vc != null && <span className="block text-[10px] text-slate-500">Vendor Central: {s.total_cartons_vc}</span>}
                   </td>
                   <td className="px-3 py-2 whitespace-nowrap">
                     {day(s.requested_pickup_date)}
-                    {s.scheduled_pickup_date && <span className="block text-[10px] text-slate-400">Scheduled {day(s.scheduled_pickup_date)}</span>}
+                    {s.scheduled_pickup_date && <span className="block text-[10px] text-slate-500">Scheduled {day(s.scheduled_pickup_date)}</span>}
                   </td>
                   <td className="px-3 py-2 font-mono">{s.arn || '—'}</td>
                   <td className="px-3 py-2">
                     {s.vc_status ? <VcBadge status={s.vc_status} /> : '—'}
-                    {s.vc_imported_at && <span className="block text-[10px] text-slate-400 whitespace-nowrap">Imported {day(s.vc_imported_at)}</span>}
+                    {s.vc_imported_at && <span className="block text-[10px] text-slate-500 whitespace-nowrap">Imported {day(s.vc_imported_at)}</span>}
                   </td>
                   <td className="px-3 py-2">{s.carrier || '—'}</td>
                   <td className="px-3 py-2 whitespace-nowrap text-slate-500">{dateTime(s.updated_at)}</td>
@@ -533,8 +533,8 @@ function CartonPlan({ shipment: s, editable, suggestions, showToast, onSaved, on
               ))}
               {editable && (
                 <div className="ml-auto flex gap-1">
-                  <button onClick={() => update((cs) => [...cs.slice(0, ci + 1), { ...c, key: newKey(), items: c.items.map((l) => ({ ...l, key: newKey() })) }, ...cs.slice(ci + 1)])} className="p-1.5 text-slate-400 hover:text-slate-700" aria-label={`Duplicate carton ${ci + 1}`} title="Duplicate"><Copy size={14} /></button>
-                  <button onClick={() => update((cs) => cs.filter((_, n) => n !== ci))} className="p-1.5 text-slate-400 hover:text-rose-700" aria-label={`Remove carton ${ci + 1}`} title="Remove"><Trash2 size={14} /></button>
+                  <button onClick={() => update((cs) => [...cs.slice(0, ci + 1), { ...c, key: newKey(), items: c.items.map((l) => ({ ...l, key: newKey() })) }, ...cs.slice(ci + 1)])} className="p-1.5 text-slate-500 hover:text-slate-700" aria-label={`Duplicate carton ${ci + 1}`} title="Duplicate"><Copy size={14} /></button>
+                  <button onClick={() => update((cs) => cs.filter((_, n) => n !== ci))} className="p-1.5 text-slate-500 hover:text-rose-700" aria-label={`Remove carton ${ci + 1}`} title="Remove"><Trash2 size={14} /></button>
                 </div>
               )}
             </div>
@@ -606,7 +606,7 @@ function CartonPlan({ shipment: s, editable, suggestions, showToast, onSaved, on
                       </td>
                       <td className="py-1.5 text-right">
                         {editable && (
-                          <button onClick={() => update((cs) => cs.map((x, n) => (n === ci ? { ...x, items: x.items.filter((_, m) => m !== li) } : x)))} className="p-1 text-slate-400 hover:text-rose-700" aria-label="Remove line"><Trash2 size={13} /></button>
+                          <button onClick={() => update((cs) => cs.map((x, n) => (n === ci ? { ...x, items: x.items.filter((_, m) => m !== li) } : x)))} className="p-1 text-slate-500 hover:text-rose-700" aria-label="Remove line"><Trash2 size={13} /></button>
                         )}
                       </td>
                     </tr>

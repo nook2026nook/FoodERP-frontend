@@ -300,7 +300,7 @@ function ItemsCatalog({
               placeholder="Cost $"
               className={`${inputClass(ring)} w-28`}
             />
-            <select value={form.supplier_id} onChange={set('supplier_id')} className={`${inputClass(ring)} bg-white w-44`}>
+            <select aria-label="Supplier" value={form.supplier_id} onChange={set('supplier_id')} className={`${inputClass(ring)} bg-white w-44`}>
               <option value="">Supplier…</option>
               {suppliers.map((s) => (
                 <option key={s.id} value={s.id}>{s.name}</option>
@@ -327,7 +327,7 @@ function ItemsCatalog({
       <div id="printable-audit-area" className="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
         <div className="px-6 py-4 border-b border-slate-200 flex items-center justify-between bg-slate-50">
           <h4 className="font-bold text-xs uppercase text-slate-700">{title} ({filtered.length})</h4>
-          <span className="text-[11px] text-slate-400 font-mono">Category: {category === 'Baking' ? '🌾 Baking' : '📦 Packaging'}</span>
+          <span className="text-[11px] text-slate-500 font-mono">Category: {category === 'Baking' ? '🌾 Baking' : '📦 Packaging'}</span>
         </div>
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs">
@@ -377,7 +377,7 @@ function ItemsCatalog({
               })}
               {filtered.length === 0 && (
                 <tr>
-                  <td colSpan={category === 'Packaging' ? (canEdit ? 8 : 7) : (canEdit ? 7 : 6)} className="p-8 text-center text-slate-400 text-xs">
+                  <td colSpan={category === 'Packaging' ? (canEdit ? 8 : 7) : (canEdit ? 7 : 6)} className="p-8 text-center text-slate-500 text-xs">
                     {items.length === 0
                       ? `No ${category.toLowerCase()} items added yet.`
                       : `No ${category.toLowerCase()} items found matching "${searchTerm}".`}
@@ -477,12 +477,12 @@ function SuppliersRegistry({ suppliers, canEdit, showToast, reload }) {
             <li key={s.id} className="px-6 py-3.5 flex items-center justify-between hover:bg-slate-50">
               <span className="font-bold text-slate-800">
                 {s.name}
-                {s.item_count > 0 && <span className="ml-2 font-normal text-slate-400">{s.item_count} item(s)</span>}
+                {s.item_count > 0 && <span className="ml-2 font-normal text-slate-500">{s.item_count} item(s)</span>}
               </span>
               <span className="flex items-center gap-3">
-                <span className="text-[11px] font-mono text-slate-400">Vendor #{i + 1}</span>
+                <span className="text-[11px] font-mono text-slate-500">Vendor #{i + 1}</span>
                 {canEdit && (
-                  <button onClick={() => remove(s)} className="text-slate-400 hover:text-red-600 transition no-print" aria-label="Remove">
+                  <button onClick={() => remove(s)} className="text-slate-500 hover:text-red-600 transition no-print" aria-label="Remove">
                     <X size={15} />
                   </button>
                 )}
@@ -490,7 +490,7 @@ function SuppliersRegistry({ suppliers, canEdit, showToast, reload }) {
             </li>
           ))}
           {filtered.length === 0 && (
-            <li className="p-8 text-center text-slate-400 text-xs">
+            <li className="p-8 text-center text-slate-500 text-xs">
               {suppliers.length === 0 ? 'No vendors registered yet.' : `No suppliers found matching "${searchTerm}".`}
             </li>
           )}
@@ -582,7 +582,7 @@ function MasterCatalog({ items, showToast }) {
       <div id="printable-audit-area" className="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
         <div className="px-6 py-4 border-b border-slate-200 flex items-center justify-between bg-slate-50">
           <h4 className="font-bold text-xs uppercase text-slate-700">Master Catalog ({filtered.length})</h4>
-          <span className="text-[11px] text-slate-400 font-mono">Baking &amp; Packaging</span>
+          <span className="text-[11px] text-slate-500 font-mono">Baking &amp; Packaging</span>
         </div>
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs">
@@ -620,7 +620,7 @@ function MasterCatalog({ items, showToast }) {
               })}
               {filtered.length === 0 && (
                 <tr>
-                  <td colSpan={7} className="p-8 text-center text-slate-400 text-xs">
+                  <td colSpan={7} className="p-8 text-center text-slate-500 text-xs">
                     {items.length === 0 ? 'No items yet.' : `No master catalog items found matching "${searchTerm}".`}
                   </td>
                 </tr>

@@ -106,7 +106,7 @@ export default function ReadyToShipView({ currentUserRole, showToast }) {
                   </th>
                 ))}
               </tr>
-              <tr className="border-b border-slate-200 text-[10px] text-slate-400">
+              <tr className="border-b border-slate-200 text-[10px] text-slate-500">
                 <th className="px-6 py-2 border-r border-slate-200" />
                 <th className="px-6 py-2 text-center">Boxes &amp; Box Valuation</th>
                 <th className="px-6 py-2 text-center border-r border-slate-200">Loose Bags &amp; Cost</th>
@@ -146,7 +146,7 @@ export default function ReadyToShipView({ currentUserRole, showToast }) {
                             <td className="px-6 py-4 text-center border-r border-slate-200 tabular-nums">
                               <div className="text-sm font-bold text-slate-700">{s.bags} bags</div>
                               <div className="text-[10px] font-mono text-slate-500">{money(s.bag_value)}</div>
-                              <div className="text-[9px] text-slate-400">(@ {money(s.bag_cost)}/bag)</div>
+                              <div className="text-[9px] text-slate-500">(@ {money(s.bag_cost)}/bag)</div>
                               {s.awaiting_qa_bags > 0 && <div className="text-[10px] text-amber-700 font-bold mt-1">+{s.awaiting_qa_bags} awaiting QA</div>}
                             </td>
                           </Fragment>
@@ -200,7 +200,7 @@ export default function ReadyToShipView({ currentUserRole, showToast }) {
                                   )}
                                 </tr>
                               ))}
-                              {productBatches.length === 0 && <tr><td colSpan={7} className="py-2 text-slate-400">No stock left in any batch.</td></tr>}
+                              {productBatches.length === 0 && <tr><td colSpan={7} className="py-2 text-slate-500">No stock left in any batch.</td></tr>}
                               {olderCount > 0 && (
                                 <tr><td colSpan={7} className="pt-2">
                                   <button onClick={() => setShowAll((x) => ({ ...x, [p.recipe_id]: !x[p.recipe_id] }))} className="text-[11px] font-bold text-blue-700 hover:text-blue-900">
@@ -217,7 +217,7 @@ export default function ReadyToShipView({ currentUserRole, showToast }) {
                 );
               })}
               {data.products.length === 0 && (
-                <tr><td colSpan="5" className="text-center py-10 text-slate-400">No finished goods inventory recorded yet.</td></tr>
+                <tr><td colSpan="5" className="text-center py-10 text-slate-500">No finished goods inventory recorded yet.</td></tr>
               )}
             </tbody>
           </table>

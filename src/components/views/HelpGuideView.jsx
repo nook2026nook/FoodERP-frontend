@@ -255,7 +255,7 @@ export default function HelpGuideView({ allowedMenus = [], onNavigate }) {
 
           <div className="pt-2 no-print">
             <div className="relative">
-              <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
+              <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-500">
                 <Icon name="Search" size={18} />
               </div>
               <input
@@ -295,14 +295,14 @@ export default function HelpGuideView({ allowedMenus = [], onNavigate }) {
                 : 'bg-white text-slate-600 hover:bg-slate-50 border-slate-200'
             }`}
           >
-            <Icon name={cat.icon} size={14} className={activeCategory === cat.id ? 'text-emerald-400' : 'text-slate-400'} />
+            <Icon name={cat.icon} size={14} className={activeCategory === cat.id ? 'text-emerald-400' : 'text-slate-500'} />
             <span>{cat.label}</span>
           </button>
         ))}
       </div>
 
       <div className="bg-white rounded-2xl p-4 border border-slate-200/80 shadow-sm space-y-2 no-print">
-        <div className="text-[10px] font-extrabold uppercase tracking-wider text-slate-400 flex items-center gap-1.5">
+        <div className="text-[10px] font-extrabold uppercase tracking-wider text-slate-500 flex items-center gap-1.5">
           <Icon name="Zap" size={12} className="text-amber-500" />
           <span>Quick Navigation: Jump Directly to Any Module</span>
         </div>
@@ -322,7 +322,7 @@ export default function HelpGuideView({ allowedMenus = [], onNavigate }) {
 
       {filteredGuides.length === 0 ? (
         <div className="bg-white rounded-2xl p-12 text-center border border-slate-200 shadow-sm space-y-3">
-          <div className="w-12 h-12 bg-slate-100 rounded-full flex items-center justify-center mx-auto text-slate-400">
+          <div className="w-12 h-12 bg-slate-100 rounded-full flex items-center justify-center mx-auto text-slate-500">
             <Icon name="SearchX" size={24} />
           </div>
           <h4 className="text-base font-bold text-slate-800">No matching topics found</h4>
@@ -354,7 +354,7 @@ export default function HelpGuideView({ allowedMenus = [], onNavigate }) {
                     <div>
                       <div className="flex items-center gap-2">
                         <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded bg-slate-200/70 text-slate-700">{section.category}</span>
-                        <span className="text-[11px] text-slate-400 font-medium">
+                        <span className="text-[11px] text-slate-500 font-medium">
                           {section.content.length} Topic{section.content.length === 1 ? '' : 's'}
                         </span>
                       </div>
@@ -362,7 +362,7 @@ export default function HelpGuideView({ allowedMenus = [], onNavigate }) {
                       <p className="text-xs text-slate-500 mt-0.5">{section.summary}</p>
                     </div>
                   </div>
-                  <div className="p-1 rounded-lg text-slate-400 hover:text-slate-600 transition flex-shrink-0">
+                  <div className="p-1 rounded-lg text-slate-500 hover:text-slate-600 transition flex-shrink-0">
                     <Icon name={isExpanded ? 'ChevronUp' : 'ChevronDown'} size={18} />
                   </div>
                 </div>
@@ -413,7 +413,7 @@ export default function HelpGuideView({ allowedMenus = [], onNavigate }) {
           ].map(([t, d]) => (
             <div key={t} className="p-3 bg-slate-800/80 rounded-xl border border-slate-700/60 space-y-1">
               <div className="font-bold text-white">{t}</div>
-              <div className="text-slate-400 text-[11px]">{d}</div>
+              <div className="text-slate-500 text-[11px]">{d}</div>
             </div>
           ))}
         </div>

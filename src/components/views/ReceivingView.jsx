@@ -353,14 +353,14 @@ export default function ReceivingView({ currentUserRole, showToast, onGoToIngred
             </span>
           </div>
           <div className="sm:col-span-3">
-            <select value={filterCategory} onChange={(e) => { setFilterCategory(e.target.value); setCurrentPage(1); }} className="w-full py-2 px-3 border border-slate-200 rounded-xl bg-white font-semibold">
+            <select aria-label="Filter by category" value={filterCategory} onChange={(e) => { setFilterCategory(e.target.value); setCurrentPage(1); }} className="w-full py-2 px-3 border border-slate-200 rounded-xl bg-white font-semibold">
               <option value="all">All Categories</option>
               <option value="Baking">🌾 Baking Only</option>
               <option value="Packaging">📦 Packaging Only</option>
             </select>
           </div>
           <div className="sm:col-span-3">
-            <select value={pageSize} onChange={(e) => { setPageSize(e.target.value); setCurrentPage(1); }} className="w-full py-2 px-3 border border-slate-200 rounded-xl bg-white font-semibold">
+            <select aria-label="Rows per page" value={pageSize} onChange={(e) => { setPageSize(e.target.value); setCurrentPage(1); }} className="w-full py-2 px-3 border border-slate-200 rounded-xl bg-white font-semibold">
               <option value="10">Show 10 per page</option>
               <option value="25">Show 25 per page</option>
               <option value="50">Show 50 per page</option>
@@ -397,17 +397,17 @@ export default function ReceivingView({ currentUserRole, showToast, onGoToIngred
 
                   <div className="text-slate-700 font-semibold text-xs">
                     {l.item_name}
-                    {l.supplier_name && <span className="text-slate-400 font-normal ml-2">&bull; {l.supplier_name}</span>}
+                    {l.supplier_name && <span className="text-slate-500 font-normal ml-2">&bull; {l.supplier_name}</span>}
                   </div>
 
                   <div className="text-[11px] text-slate-500 flex items-center gap-3 flex-wrap">
                     <span className="font-medium flex items-center gap-1 text-slate-600">
-                      <Icon name="Calendar" size={13} className="text-slate-400" />
+                      <Icon name="Calendar" size={13} className="text-slate-500" />
                       <b>Date Received:</b> {String(l.received_at || '').slice(0, 10) || 'N/A'}
                     </span>
-                    {l.expiry_date && <span className="text-slate-400">Exp: {String(l.expiry_date).slice(0, 10)}</span>}
+                    {l.expiry_date && <span className="text-slate-500">Exp: {String(l.expiry_date).slice(0, 10)}</span>}
                     {(l.po_number || l.dock_temp) && (
-                      <span className="text-slate-400">{[l.po_number, l.dock_temp && `${l.dock_temp} °C`].filter(Boolean).join(' · ')}</span>
+                      <span className="text-slate-500">{[l.po_number, l.dock_temp && `${l.dock_temp} °C`].filter(Boolean).join(' · ')}</span>
                     )}
                     <span className="font-mono text-slate-600">
                       Unit Cost: <b>${unitCost.toFixed(2)}/{l.unit_type === 'kg' ? 'kg' : 'unit'}</b> &bull; Lot Value: <b>${lotValue.toFixed(2)}</b>
@@ -416,17 +416,17 @@ export default function ReceivingView({ currentUserRole, showToast, onGoToIngred
                       <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-blue-50 text-blue-700 border border-blue-200 font-bold text-[10px]" title={`Specification Document: ${l.spec_doc_name} (${l.spec_doc_size || ''})`}>
                         <Icon name="FileText" size={12} className="text-blue-600" />
                         <span className="truncate max-w-[140px]">{l.spec_doc_name}</span>
-                        {l.spec_doc_size && <span className="text-slate-400 font-normal">({l.spec_doc_size})</span>}
+                        {l.spec_doc_size && <span className="text-slate-500 font-normal">({l.spec_doc_size})</span>}
                       </span>
                     ) : (
-                      <span className="text-slate-400 italic text-[10px]">No Spec Doc Attached</span>
+                      <span className="text-slate-500 italic text-[10px]">No Spec Doc Attached</span>
                     )}
                   </div>
                 </div>
 
                 <div className="flex items-center gap-2 self-end sm:self-center">
                   <div className="text-right pr-1">
-                    <div className={`text-sm font-black font-mono ${isZero ? 'text-slate-400 line-through' : 'text-emerald-700'}`}>
+                    <div className={`text-sm font-black font-mono ${isZero ? 'text-slate-500 line-through' : 'text-emerald-700'}`}>
                       {remaining.toFixed(1)} {unit}
                     </div>
                     <div className="text-[10px] text-slate-500 font-medium">
@@ -447,7 +447,7 @@ export default function ReceivingView({ currentUserRole, showToast, onGoToIngred
                     <button
                       type="button"
                       onClick={() => openLotEdit(l)}
-                      className="no-print p-1.5 text-slate-400 hover:text-blue-600 hover:bg-blue-50 rounded-lg transition"
+                      className="no-print p-1.5 text-slate-500 hover:text-blue-600 hover:bg-blue-50 rounded-lg transition"
                       title="Edit lot details and remaining quantity"
                       aria-label={`Edit lot ${l.lot_number}`}
                     >
@@ -471,7 +471,7 @@ export default function ReceivingView({ currentUserRole, showToast, onGoToIngred
           })}
 
           {sortedLots.length === 0 && (
-            <div className="p-8 text-center text-slate-400 text-xs">
+            <div className="p-8 text-center text-slate-500 text-xs">
               {lots.length === 0 ? 'No lots received yet.' : 'No warehouse lots found matching search criteria.'}
             </div>
           )}
@@ -511,7 +511,7 @@ export default function ReceivingView({ currentUserRole, showToast, onGoToIngred
           <form onSubmit={saveLotEdit} className="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-slate-200 space-y-4">
             <div className="flex items-center justify-between">
               <h4 className="font-bold text-sm text-slate-800">Edit Lot · {editingLot.item_name}</h4>
-              <button type="button" onClick={() => setEditingLot(null)} className="text-slate-400 hover:text-slate-600" aria-label="Close"><Icon name="X" size={18} /></button>
+              <button type="button" onClick={() => setEditingLot(null)} className="text-slate-500 hover:text-slate-600" aria-label="Close"><Icon name="X" size={18} /></button>
             </div>
             <div className="grid grid-cols-2 gap-3">
               <Field label="Lot # *" htmlFor="el-lot">

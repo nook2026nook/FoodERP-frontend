@@ -108,7 +108,7 @@ export default function ReportsView({ showToast }) {
       <div id="printable-audit-area" className="bg-white rounded-2xl shadow-sm border overflow-hidden">
         <div className="px-6 py-4 border-b flex items-center justify-between bg-slate-50">
           <h4 className="font-bold text-xs uppercase text-slate-700">Dispatch Records ({lines.length} of {report?.lines.length ?? 0})</h4>
-          <span className="text-[11px] text-slate-400 font-mono">{TIMEFRAMES.find(([id]) => id === timeframe)?.[1]}</span>
+          <span className="text-[11px] text-slate-500 font-mono">{TIMEFRAMES.find(([id]) => id === timeframe)?.[1]}</span>
         </div>
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs">
@@ -135,7 +135,7 @@ export default function ReportsView({ showToast }) {
                 </tr>
               ))}
               {report && lines.length === 0 && (
-                <tr><td colSpan={7} className="text-center py-10 text-slate-400">
+                <tr><td colSpan={7} className="text-center py-10 text-slate-500">
                   {report.lines.length === 0 ? 'No dispatches in this period.' : `No dispatch records found matching "${searchTerm}".`}
                 </td></tr>
               )}

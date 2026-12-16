@@ -114,7 +114,7 @@ export default function WastageView({ showToast }) {
           <div className="bg-white p-5 rounded-2xl shadow-sm border border-slate-200">
             <span className="text-[11px] font-extrabold uppercase tracking-wider text-slate-500 block">Batches Audited</span>
             <div className="text-2xl font-black text-slate-900 mt-1">{records.length} Batch(es)</div>
-            <div className="text-[11px] text-slate-400 mt-0.5">
+            <div className="text-[11px] text-slate-500 mt-0.5">
               {s ? `${s.balanced} balanced · ${s.over_yield} over · ${s.scrap} scrap` : 'Active production runs'}
             </div>
           </div>
@@ -191,10 +191,10 @@ export default function WastageView({ showToast }) {
                     <tr key={i.item_id} className="hover:bg-slate-50/80 transition">
                       <td className="px-6 py-3 font-bold text-slate-900">
                         {i.item_name}
-                        <span className="ml-2 text-[10px] font-mono text-slate-400">({i.item_code})</span>
+                        <span className="ml-2 text-[10px] font-mono text-slate-500">({i.item_code})</span>
                       </td>
                       <td className="px-6 py-3 text-right font-mono font-semibold text-slate-700">
-                        {fmt(i.used_kg, 2)} kg <span className="text-[10px] text-slate-400">({Math.round(num(i.used_kg) * 1000).toLocaleString()} g)</span>
+                        {fmt(i.used_kg, 2)} kg <span className="text-[10px] text-slate-500">({Math.round(num(i.used_kg) * 1000).toLocaleString()} g)</span>
                       </td>
                       <td className="px-6 py-3 text-right font-mono text-slate-600">{money(i.cost_per_kg)}/kg</td>
                       <td className="px-6 py-3 text-right font-mono font-bold text-slate-800">{money(i.ingredient_cost)}</td>
@@ -206,14 +206,14 @@ export default function WastageView({ showToast }) {
                     </tr>
                   ))}
                   {b.ingredients.length === 0 && (
-                    <tr><td colSpan={7} className="px-6 py-6 text-center text-slate-400">This batch's formulation has no baking ingredients.</td></tr>
+                    <tr><td colSpan={7} className="px-6 py-6 text-center text-slate-500">This batch's formulation has no baking ingredients.</td></tr>
                   )}
                 </tbody>
                 <tfoot className="bg-slate-50 border-t-2 border-slate-200 font-bold text-xs">
                   <tr>
                     <td className="px-6 py-3.5 text-slate-900 uppercase">Total for Batch #{b.batch_number} ({b.recipe_name})</td>
                     <td className="px-6 py-3.5 text-right font-mono text-slate-800">{fmt(b.ingredients.reduce((a, i) => a + num(i.used_kg), 0), 2)} kg</td>
-                    <td className="px-6 py-3.5 text-right text-slate-400">—</td>
+                    <td className="px-6 py-3.5 text-right text-slate-500">—</td>
                     <td className="px-6 py-3.5 text-right font-mono text-slate-900">{money(b.total_ingredient_cost)}</td>
                     <td className="px-6 py-3.5 text-center font-mono text-orange-800">{b.wastage_percent}%</td>
                     <td className="px-6 py-3.5 text-right font-mono font-black text-orange-800">
@@ -236,7 +236,7 @@ export default function WastageView({ showToast }) {
         ))}
 
         {data && records.length === 0 && (
-          <div className="bg-white rounded-2xl shadow-sm border border-slate-200 p-8 text-center text-slate-400 text-xs">
+          <div className="bg-white rounded-2xl shadow-sm border border-slate-200 p-8 text-center text-slate-500 text-xs">
             {data.batches.length === 0
               ? 'No baked production batches yet.'
               : `No production batches found matching "${searchTerm}"${filter !== 'All' ? ` marked ${filter}` : ''}.`}

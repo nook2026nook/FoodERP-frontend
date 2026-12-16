@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, lazy, Suspense } from 'react';
 import LoginModal from './components/LoginModal';
 import ChangePasswordScreen from './components/ChangePasswordScreen';
 import Sidebar from './components/Sidebar';
@@ -9,21 +9,21 @@ import { PageExportProvider } from './components/PageExport';
 import LegalPages, { LEGAL_PATHS } from './components/LegalPages';
 import { authAPI, usersAPI, errorMessage } from './api/client';
 
-// Import all view components
-import DashboardView from './components/views/DashboardView';
-import IngredientsHubView from './components/views/IngredientsHubView';
-import ReceivingView from './components/views/ReceivingView';
-import RecipesView from './components/views/RecipesView';
-import ProductionView from './components/views/ProductionView';
-import ProductionPlanningView from './components/views/ProductionPlanningView';
-import ForecastView from './components/views/ForecastView';
-import ShippingView from './components/views/ShippingView';
-import AmazonView from './components/views/AmazonView';
-import ReadyToShipView from './components/views/ReadyToShipView';
-import ReportsView from './components/views/ReportsView';
-import WastageView from './components/views/WastageView';
-import RecallView from './components/views/RecallView';
-import HelpGuideView from './components/views/HelpGuideView';
+// Screens are loaded on first use
+const DashboardView = lazy(() => import('./components/views/DashboardView'));
+const IngredientsHubView = lazy(() => import('./components/views/IngredientsHubView'));
+const ReceivingView = lazy(() => import('./components/views/ReceivingView'));
+const RecipesView = lazy(() => import('./components/views/RecipesView'));
+const ProductionView = lazy(() => import('./components/views/ProductionView'));
+const ProductionPlanningView = lazy(() => import('./components/views/ProductionPlanningView'));
+const ForecastView = lazy(() => import('./components/views/ForecastView'));
+const ShippingView = lazy(() => import('./components/views/ShippingView'));
+const AmazonView = lazy(() => import('./components/views/AmazonView'));
+const ReadyToShipView = lazy(() => import('./components/views/ReadyToShipView'));
+const ReportsView = lazy(() => import('./components/views/ReportsView'));
+const WastageView = lazy(() => import('./components/views/WastageView'));
+const RecallView = lazy(() => import('./components/views/RecallView'));
+const HelpGuideView = lazy(() => import('./components/views/HelpGuideView'));
 import UserManagementModal from './components/modals/UserManagementModal';
 import BackupModal from './components/modals/BackupModal';
 
@@ -228,6 +228,7 @@ function App() {
             </div>
           )}
 
+          <Suspense fallback={<div className="p-8 text-center text-xs text-slate-500">Loading…</div>}>
           {allowedMenus.includes('dashboard') && activeTab === 'dashboard' && (
             <DashboardView
               setActiveTab={setActiveTab}
@@ -325,6 +326,8 @@ function App() {
           {allowedMenus.includes('help') && activeTab === 'help' && (
             <HelpGuideView allowedMenus={allowedMenus} onNavigate={handleNavClick} />
           )}
+
+          </Suspense>
 
           <footer className="mt-8 pt-4 border-t border-slate-200/80 flex flex-col sm:flex-row items-center justify-between text-[11px] text-slate-500 max-w-6xl">
             <div className="flex items-center gap-2">

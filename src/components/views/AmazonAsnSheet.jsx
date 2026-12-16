@@ -123,7 +123,7 @@ export default function AsnSheetCard({ shipment: s, canEdit, showToast, onSaved 
 
         <Step n={3} title="Result">
           {error && <ErrorBox error={error} fallback="Could not read the file" />}
-          {!report && !error && <p className="text-xs text-slate-400">Choose the file in step 2.</p>}
+          {!report && !error && <p className="text-xs text-slate-500">Choose the file in step 2.</p>}
           {report && (
             <div className="space-y-3">
               <p className="text-xs text-slate-600">Amazon ASN number in the file: <b className="font-mono">{report.asn_number}</b> · {report.boxes} box(es), {report.lines} line(s)</p>
@@ -149,7 +149,7 @@ export default function AsnSheetCard({ shipment: s, canEdit, showToast, onSaved 
                         <tr key={`${c.box}-${n}`}>
                           <td className="px-3 py-2 font-bold">{n === 0 ? c.box : ''}</td>
                           <td className="px-3 py-2 font-mono">{n === 0 ? c.amzncc : ''}</td>
-                          <td className="px-3 py-2 font-mono">{i ? `${i.po} / ${i.sku}` : <span className="text-slate-400">empty</span>}</td>
+                          <td className="px-3 py-2 font-mono">{i ? `${i.po} / ${i.sku}` : <span className="text-slate-500">empty</span>}</td>
                           <td className="px-3 py-2 text-right tabular-nums">{i ? i.qty : ''}</td>
                           <td className="px-3 py-2 font-mono">{i?.lot || ''}</td>
                           <td className="px-3 py-2">{i?.expiry ? day(i.expiry) : ''}</td>

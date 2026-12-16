@@ -15,7 +15,7 @@ function Table({ head, rows, empty }) {
           <tr>{head.map((h) => <th key={h} className="px-6 py-2.5">{h}</th>)}</tr>
         </thead>
         <tbody className="divide-y divide-slate-100">
-          {rows.length ? rows : <tr><td colSpan={head.length} className="px-6 py-4 text-slate-400">{empty}</td></tr>}
+          {rows.length ? rows : <tr><td colSpan={head.length} className="px-6 py-4 text-slate-500">{empty}</td></tr>}
         </tbody>
       </table>
     </div>
@@ -215,7 +215,7 @@ function RecallDossier({ showToast }) {
                 <tr key={i}>
                   <td className="px-6 py-2">{s.shipped_at}</td>
                   <td className="px-6 py-2 font-bold">{s.customer_name}</td>
-                  <td className="px-6 py-2 font-mono">{s.invoice_number}{s.qbo_invoice_id && <span className="text-slate-400"> (QBO {s.qbo_invoice_id})</span>}</td>
+                  <td className="px-6 py-2 font-mono">{s.invoice_number}{s.qbo_invoice_id && <span className="text-slate-500"> (QBO {s.qbo_invoice_id})</span>}</td>
                   <td className="px-6 py-2 font-mono">{s.batch_number}</td>
                   <td className="px-6 py-2">{s.product_description}</td>
                   <td className="px-6 py-2 tabular-nums">{s.boxes ? `${s.boxes} box` : `${s.bags} bag`}</td>
@@ -316,13 +316,13 @@ function TraceabilityTable({ showToast }) {
             />
             <span className="absolute left-3 top-3 text-rose-600"><Icon name="Search" size={15} /></span>
             {search && (
-              <button type="button" onClick={() => setSearch('')} className="absolute right-2.5 top-2.5 text-slate-400 hover:text-slate-600" title="Clear Search">
+              <button type="button" onClick={() => setSearch('')} className="absolute right-2.5 top-2.5 text-slate-500 hover:text-slate-600" title="Clear Search">
                 <Icon name="X" size={15} />
               </button>
             )}
           </div>
           <div className="flex items-center gap-1.5 flex-wrap text-xs">
-            <span className="text-[10px] font-bold uppercase text-slate-400 mr-1">Quick Select Lot:</span>
+            <span className="text-[10px] font-bold uppercase text-slate-500 mr-1">Quick Select Lot:</span>
             {pills.map((l) => (
               <button
                 key={l.lot_id}
@@ -347,7 +347,7 @@ function TraceabilityTable({ showToast }) {
             <span className="px-2.5 py-1 rounded-lg bg-rose-100 text-rose-800 font-mono text-xs font-black self-start">
               {search.trim() ? `LOT FILTER: ${search.trim().toUpperCase()}` : `ALL LOTS (${data?.lots_count ?? 0})`}
             </span>
-            <span className="text-[11px] text-slate-400 font-mono">Audit Date: {todayIso()}</span>
+            <span className="text-[11px] text-slate-500 font-mono">Audit Date: {todayIso()}</span>
           </div>
 
           {cards.map(([unit, t]) => (
@@ -416,7 +416,7 @@ function TraceabilityTable({ showToast }) {
                       <td className="px-4 py-3.5">
                         <div className="font-mono font-black text-slate-900 text-xs">#{r.lot.lot_number}</div>
                         <div className="font-semibold text-slate-700 text-[11px]">{r.lot.item_name}</div>
-                        <div className="text-[10px] text-slate-400">Rec: {dateOnly(r.lot.received_at)} &bull; {r.lot.supplier_name || 'N/A'}</div>
+                        <div className="text-[10px] text-slate-500">Rec: {dateOnly(r.lot.received_at)} &bull; {r.lot.supplier_name || 'N/A'}</div>
                       </td>
                       <td className="px-4 py-3.5 text-right font-mono font-bold text-slate-800">{fmt(r.lot.total_quantity, 2)} {u}</td>
                       <td className="px-4 py-3.5 text-right font-mono font-bold text-amber-800">{fmt(r.used, 2)} {u}</td>
@@ -425,9 +425,9 @@ function TraceabilityTable({ showToast }) {
                           <div>
                             <span className="inline-block font-mono font-black text-xs px-2 py-0.5 rounded bg-amber-100 text-amber-900 border border-amber-200">#{r.batch.batch_number}</span>
                             <div className="text-[11px] font-semibold text-slate-700 mt-0.5">{r.batch.recipe_name}</div>
-                            <div className="text-[10px] text-slate-400">Prod Date: {dateOnly(r.batch.production_date)} &bull; BBD: {dateOnly(r.batch.best_before_date) || '—'}</div>
+                            <div className="text-[10px] text-slate-500">Prod Date: {dateOnly(r.batch.production_date)} &bull; BBD: {dateOnly(r.batch.best_before_date) || '—'}</div>
                           </div>
-                        ) : <span className="text-slate-400 italic text-[11px]">Not used in any batch</span>}
+                        ) : <span className="text-slate-500 italic text-[11px]">Not used in any batch</span>}
                       </td>
                       <td className="px-4 py-3.5">
                         {r.shipment ? (
@@ -437,10 +437,10 @@ function TraceabilityTable({ showToast }) {
                           </div>
                         ) : r.batch ? (
                           <span className="inline-block px-2 py-0.5 rounded-full text-[10px] font-bold bg-blue-50 text-blue-700 border border-blue-200">In Finished Goods Warehouse (Not Sold Yet)</span>
-                        ) : <span className="text-slate-400">—</span>}
+                        ) : <span className="text-slate-500">—</span>}
                       </td>
-                      <td className="px-4 py-3.5 font-mono font-bold text-indigo-700">{r.shipment ? r.shipment.invoice_number : <span className="text-slate-400 font-normal">—</span>}</td>
-                      <td className="px-4 py-3.5 font-mono font-semibold text-slate-700">{r.shipment ? dateOnly(r.shipment.shipped_at) : <span className="text-slate-400 font-normal">—</span>}</td>
+                      <td className="px-4 py-3.5 font-mono font-bold text-indigo-700">{r.shipment ? r.shipment.invoice_number : <span className="text-slate-500 font-normal">—</span>}</td>
+                      <td className="px-4 py-3.5 font-mono font-semibold text-slate-700">{r.shipment ? dateOnly(r.shipment.shipped_at) : <span className="text-slate-500 font-normal">—</span>}</td>
                       <td className="px-4 py-3.5 text-right font-mono">
                         <span className={`px-2.5 py-1 rounded-lg font-black text-xs border ${inHand <= 0.001 ? 'bg-rose-50 text-rose-700 border-rose-200' : 'bg-emerald-50 text-emerald-700 border-emerald-200'}`}>
                           {fmt(inHand, 2)} {u}
@@ -450,7 +450,7 @@ function TraceabilityTable({ showToast }) {
                   );
                 })}
                 {data && rows.length === 0 && (
-                  <tr><td colSpan={8} className="px-6 py-10 text-center text-slate-400 text-xs">
+                  <tr><td colSpan={8} className="px-6 py-10 text-center text-slate-500 text-xs">
                     {search.trim() ? `No lots found matching "${search.trim()}".` : 'No lots received yet.'}
                   </td></tr>
                 )}

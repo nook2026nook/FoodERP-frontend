@@ -40,6 +40,11 @@ api.interceptors.response.use(
       localStorage.removeItem('erp_current_user');
       window.location.href = '/';
     }
+    // A read that failed because of the server (not a rejected input) leaves a screen looking empty.
+    const status = error.response?.status;
+    if (error.config?.method === 'get' && !axios.isCancel(error) && (!status || status >= 500)) {
+      window.dispatchEvent(new Event('erp:server-error'));
+    }
     return Promise.reject(error);
   }
 );

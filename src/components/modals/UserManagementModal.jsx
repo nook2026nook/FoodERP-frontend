@@ -115,7 +115,7 @@ export default function UserManagementModal({ showToast, onClose }) {
       <div className="bg-white rounded-2xl max-w-4xl w-full max-h-[90vh] overflow-y-auto p-6 shadow-2xl border border-slate-200 space-y-5">
         <div className="flex items-center justify-between border-b pb-3">
           <h3 className="font-bold text-slate-800 text-sm uppercase tracking-wide">User Access &amp; Permission Management</h3>
-          <button onClick={onClose} className="text-slate-400 hover:text-slate-600" aria-label="Close"><X size={20} /></button>
+          <button onClick={onClose} className="text-slate-500 hover:text-slate-600" aria-label="Close"><X size={20} /></button>
         </div>
 
         <form onSubmit={save} className="bg-slate-50 border rounded-xl p-4 space-y-3">
@@ -201,7 +201,7 @@ Sign in with it; you will be asked to choose a new password.`)}`}
                   <td className="px-3 py-2 text-right whitespace-nowrap">
                     <button onClick={() => resetPassword(u)} className="p-1 text-slate-500 hover:text-amber-700" aria-label={`Reset password for ${u.email}`} title="Reset password"><KeyRound size={14} /></button>
                     <button onClick={() => startEdit(u)} className="p-1 text-slate-500 hover:text-emerald-700" aria-label={`Edit ${u.email}`}><Pencil size={14} /></button>
-                    <button onClick={() => remove(u)} className="p-1 text-slate-400 hover:text-red-600" aria-label={`Delete ${u.email}`}><Trash2 size={14} /></button>
+                    <button onClick={() => remove(u)} className="p-1 text-slate-500 hover:text-red-600" aria-label={`Delete ${u.email}`}><Trash2 size={14} /></button>
                   </td>
                 </tr>
               ))}

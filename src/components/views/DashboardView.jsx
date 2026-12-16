@@ -215,7 +215,7 @@ export default function DashboardView({ setActiveTab }) {
                       {ing.total.toFixed(1)} {ing.unit}
                     </div>
                     <div className={`text-[10px] uppercase font-extrabold mt-1 ${
-                      isCritical ? 'text-red-700' : isLow ? 'text-amber-700' : 'text-slate-400'
+                      isCritical ? 'text-red-700' : isLow ? 'text-amber-700' : 'text-slate-500'
                     }`}>
                       {isCritical ? `TOTAL < 5${U} — REORDER` : isLow ? `TOTAL < 10${U}` : 'TOTAL IN STOCK'}
                     </div>
@@ -226,7 +226,7 @@ export default function DashboardView({ setActiveTab }) {
           })}
 
           {displayed.length === 0 && (
-            <div className="p-8 text-center text-slate-400 text-xs">
+            <div className="p-8 text-center text-slate-500 text-xs">
               No inventory lots received yet. Receive items in the Receive Ingredients tab.
             </div>
           )}
@@ -255,7 +255,7 @@ function KPICard({ icon, label, value, subtitle, color }) {
         </div>
       </div>
       <div className={`text-2xl font-black ${valueColors[color] || 'text-slate-800'}`}>{value}</div>
-      <div className={`text-xs mt-1 ${color === 'red' ? 'text-red-500 font-semibold' : 'text-slate-400'}`}>{subtitle}</div>
+      <div className={`text-xs mt-1 ${color === 'red' ? 'text-red-500 font-semibold' : 'text-slate-500'}`}>{subtitle}</div>
     </div>
   );
 }

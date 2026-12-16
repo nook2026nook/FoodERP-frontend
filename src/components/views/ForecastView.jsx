@@ -91,7 +91,7 @@ export default function ForecastView({ showToast }) {
             </button>
           ))}
         </div>
-        {forecast.isFetching && data && <span className="text-[11px] text-slate-400">Updating…</span>}
+        {forecast.isFetching && data && <span className="text-[11px] text-slate-500">Updating…</span>}
       </div>
 
       <div className="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 grid grid-cols-1 sm:grid-cols-3 gap-4">
@@ -156,19 +156,19 @@ export default function ForecastView({ showToast }) {
                   {data.flavors.map((f) => {
                     const total = f.boxes_575 + f.boxes_312;
                     return (
-                      <tr key={f.recipe_id} className={total === 0 ? 'text-slate-400' : ''}>
+                      <tr key={f.recipe_id} className={total === 0 ? 'text-slate-500' : ''}>
                         <td className="px-4 py-2.5">
                           <div className="font-bold text-slate-800">{f.recipe_name}</div>
-                          <div className="text-[10px] text-slate-400">
+                          <div className="text-[10px] text-slate-500">
                             History: produced {fmt(f.hist_boxes_575 + f.hist_boxes_312, 1)} boxes · shipped {fmt(f.hist_shipped_boxes, 1)} boxes
                           </div>
                         </td>
-                        <td className="px-4 py-2.5 text-right tabular-nums"><b>{fmt(f.boxes_575, 0)}</b><div className="text-[10px] text-slate-400">{fmt(f.bags_575, 0)} bags</div></td>
-                        <td className="px-4 py-2.5 text-right tabular-nums"><b>{fmt(f.boxes_312, 0)}</b><div className="text-[10px] text-slate-400">{fmt(f.bags_312, 0)} bags</div></td>
+                        <td className="px-4 py-2.5 text-right tabular-nums"><b>{fmt(f.boxes_575, 0)}</b><div className="text-[10px] text-slate-500">{fmt(f.bags_575, 0)} bags</div></td>
+                        <td className="px-4 py-2.5 text-right tabular-nums"><b>{fmt(f.boxes_312, 0)}</b><div className="text-[10px] text-slate-500">{fmt(f.bags_312, 0)} bags</div></td>
                         <td className="px-4 py-2.5 text-right tabular-nums font-bold">{fmt(total, 0)}</td>
                         <td className="px-4 py-2.5 text-right tabular-nums">
                           {fmt(f.dough_kg, 2)}
-                          {f.wastage_percent > 0 && f.dough_kg > 0 && <div className="text-[10px] text-slate-400">{fmt(f.gross_dough_kg, 2)} with {fmt(f.wastage_percent, 1)}% wastage</div>}
+                          {f.wastage_percent > 0 && f.dough_kg > 0 && <div className="text-[10px] text-slate-500">{fmt(f.gross_dough_kg, 2)} with {fmt(f.wastage_percent, 1)}% wastage</div>}
                         </td>
                         <td className="px-4 py-2.5 text-right tabular-nums font-bold">{fmt(f.batches, 2)}</td>
                       </tr>
@@ -231,7 +231,7 @@ export default function ForecastView({ showToast }) {
                                 <td className="px-4 py-2.5 text-right tabular-nums">{m.grams_per_bag_312 == null ? '—' : fmt(m.grams_per_bag_312, 1)}</td>
                                 <td className="px-4 py-2.5 text-right tabular-nums">{amount(m.required, m.unit)}</td>
                                 <td className="px-4 py-2.5 text-right tabular-nums">{amount(m.on_hand, m.unit)}</td>
-                                <td className={`px-4 py-2.5 text-right tabular-nums ${m.shortfall > 0 ? 'font-bold text-rose-700' : 'text-slate-400'}`}>{amount(m.shortfall, m.unit)}</td>
+                                <td className={`px-4 py-2.5 text-right tabular-nums ${m.shortfall > 0 ? 'font-bold text-rose-700' : 'text-slate-500'}`}>{amount(m.shortfall, m.unit)}</td>
                                 <td className="px-4 py-2.5 text-right tabular-nums text-slate-500">{packLabel(m)}</td>
                                 <td className="px-4 py-2.5 text-right tabular-nums font-bold">{fmt(m.packs_to_order, 0)}</td>
                                 <td className="px-4 py-2.5 text-right tabular-nums">{m.packs_to_order > 0 ? money(m.order_cost) : '—'}</td>
@@ -272,7 +272,7 @@ function Kpi({ label, value, hint, tone }) {
     <div className="bg-white rounded-2xl shadow-sm border border-slate-200 p-5">
       <p className="text-[10px] font-bold uppercase tracking-wide text-slate-500">{label}</p>
       <p className={`text-2xl font-black mt-1 tabular-nums ${tone === 'emerald' ? 'text-emerald-700' : 'text-slate-900'}`}>{value}</p>
-      <p className="text-[11px] text-slate-400 mt-0.5">{hint}</p>
+      <p className="text-[11px] text-slate-500 mt-0.5">{hint}</p>
     </div>
   );
 }

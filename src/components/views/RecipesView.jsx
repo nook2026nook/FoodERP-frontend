@@ -497,12 +497,12 @@ function Formulations({ currentUserRole, showToast, onLock }) {
                 <div><b>Estimated Batch Material Cost:</b> {money(r.cost_per_batch)}</div>
                 <div><b>575g Material Cost / Mfg Price:</b> {money(r.cost_per_575g)} / {money(r.mfg_price_575g)}</div>
                 <div><b>312g Material Cost / Mfg Price:</b> {money(r.cost_per_312g)} / {money(r.mfg_price_312g)}</div>
-                <div className="text-[10px] text-slate-400 italic">* Packaging cost calculated upon final production packaging run.</div>
+                <div className="text-[10px] text-slate-500 italic">* Packaging cost calculated upon final production packaging run.</div>
               </div>
             </div>
             );
           })}
-          {recipes.length === 0 && <p className="text-xs text-slate-400">No formulations saved yet.</p>}
+          {recipes.length === 0 && <p className="text-xs text-slate-500">No formulations saved yet.</p>}
         </div>
       </Card>
     </div>
@@ -511,7 +511,7 @@ function Formulations({ currentUserRole, showToast, onLock }) {
 
 function CostPreview({ preview }) {
   if (!preview) {
-    return <p className="text-xs text-slate-400">Cost breakdown appears once at least one ingredient has grams.</p>;
+    return <p className="text-xs text-slate-500">Cost breakdown appears once at least one ingredient has grams.</p>;
   }
   const rows = [
     ['Baking ingredients', money(preview.doughCost)],
@@ -547,7 +547,7 @@ function CostPreview({ preview }) {
           ))}
         </tbody>
       </table>
-      <p className="md:col-span-2 text-[10px] text-slate-400 italic">
+      <p className="md:col-span-2 text-[10px] text-slate-500 italic">
         * Packaging cost is not part of the formulation cost; it is calculated when the final packaging run is saved.
       </p>
     </div>

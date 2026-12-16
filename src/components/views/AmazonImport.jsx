@@ -152,7 +152,7 @@ function PoPreview({ preview, isAdmin, onOpenMapping, onClose }) {
               </thead>
               <tbody className="divide-y">
                 {d.lines.map((l) => (
-                  <tr key={l.vendor_sku} className={l.cancelled ? 'text-slate-400 bg-slate-50/60' : !l.mapped ? 'bg-amber-50/70' : ''}>
+                  <tr key={l.vendor_sku} className={l.cancelled ? 'text-slate-500 bg-slate-50/60' : !l.mapped ? 'bg-amber-50/70' : ''}>
                     <td className="px-3 py-1.5 font-mono">
                       {l.vendor_sku}
                       {!l.mapped && <span className="ml-1 text-[10px] font-bold text-amber-800">not mapped</span>}
@@ -229,7 +229,7 @@ export default function ImportDialog({ onClose, showToast, isAdmin = false, onOp
       <div role="dialog" aria-modal="true" aria-label="Import from Vendor Central" className="relative bg-white w-full max-w-6xl max-h-[90vh] overflow-y-auto rounded-2xl p-6 shadow-2xl space-y-4">
         <div className="flex items-center justify-between border-b pb-3">
           <h3 className="font-bold text-slate-800 text-sm uppercase tracking-wide">Import from Vendor Central</h3>
-          <button onClick={onClose} className="text-slate-400 hover:text-slate-600" aria-label="Close"><X size={20} /></button>
+          <button onClick={onClose} className="text-slate-500 hover:text-slate-600" aria-label="Close"><X size={20} /></button>
         </div>
 
         <div className="text-xs text-slate-600 space-y-1">

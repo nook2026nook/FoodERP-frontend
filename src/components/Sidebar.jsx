@@ -171,7 +171,7 @@ export default function Sidebar({
                 </div>
               </div>
             ) : (
-              <button type="button" onClick={startEdit} className="ml-auto flex items-center gap-1 px-2 py-1 rounded-md text-slate-500 hover:text-white hover:bg-slate-800 text-[10px] font-semibold" title="Reorder your menu">
+              <button type="button" onClick={startEdit} className="ml-auto flex items-center gap-1 px-2 py-1 rounded-md text-slate-400 hover:text-white hover:bg-slate-800 text-[10px] font-semibold" title="Reorder your menu">
                 <Pencil size={11} /> Edit menu
               </button>
             )}
@@ -252,7 +252,7 @@ export default function Sidebar({
 
 function SectionLabel({ children, first }) {
   return (
-    <div className={`text-[10px] font-bold uppercase tracking-wider text-slate-500 px-3 ${first ? 'py-1.5' : 'pt-3 pb-1'}`}>
+    <div className={`text-[10px] font-bold uppercase tracking-wider text-slate-400 px-3 ${first ? 'py-1.5' : 'pt-3 pb-1'}`}>
       {children}
     </div>
   );
@@ -271,7 +271,7 @@ function EditRow({ item, first, last, dragging, dropAfter, onMove, onDragStart, 
         dragging ? 'opacity-40 border-slate-600' : 'border-slate-700'
       } ${dropAfter === false ? 'border-t-2 border-t-emerald-400' : ''} ${dropAfter === true ? 'border-b-2 border-b-emerald-400' : ''}`}
     >
-      <span className="cursor-grab active:cursor-grabbing text-slate-500 hover:text-slate-300 touch-none" title="Drag to reorder" aria-hidden="true">
+      <span className="cursor-grab active:cursor-grabbing text-slate-400 hover:text-slate-300 touch-none" title="Drag to reorder" aria-hidden="true">
         <GripVertical size={14} />
       </span>
       <Icon name={item.icon} size={14} />

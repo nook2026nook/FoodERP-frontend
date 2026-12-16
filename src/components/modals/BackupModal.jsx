@@ -65,7 +65,7 @@ export default function BackupModal({ onClose, showToast }) {
       <div className="bg-white rounded-2xl max-w-lg w-full max-h-[90vh] overflow-y-auto p-6 shadow-2xl border border-slate-200 space-y-5">
         <div className="flex items-center justify-between">
           <h3 className="font-bold text-slate-800 text-sm uppercase tracking-wide">Backup &amp; Export Database</h3>
-          <button onClick={onClose} className="text-slate-400 hover:text-slate-600" aria-label="Close"><X size={20} /></button>
+          <button onClick={onClose} className="text-slate-500 hover:text-slate-600" aria-label="Close"><X size={20} /></button>
         </div>
 
         <section className="space-y-2">
