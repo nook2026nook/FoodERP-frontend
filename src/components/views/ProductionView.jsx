@@ -107,7 +107,8 @@ export default function ProductionView({ currentUserRole, showToast, transferred
 
   const editBaking = async (batch) => {
     try {
-      const group = batches.filter((item) => item.batch_number === batch.batch_number);
+      // Released, shipped and cancelled flavors stay as they are and don't block editing the others.
+      const group = batches.filter((item) => item.batch_number === batch.batch_number && BAKING_EDITABLE.includes(item.status));
       const runs = await Promise.all(group.map(async (item) => (await batchesAPI.getById(item.id)).data));
       setBakingPrefill({
         batch_number: batch.batch_number,
@@ -965,7 +966,6 @@ function BatchLog({ batches, canEdit, canQuality, onEditBaking, onPackaging, onS
           <tbody className="divide-y divide-slate-100">
             {filtered.map((b) => {
               const batchGroup = batches.filter((item) => item.batch_number === b.batch_number);
-              const groupCanEdit = batchGroup.every((item) => BAKING_EDITABLE.includes(item.status));
               return (
               <tr key={b.id} className="hover:bg-slate-50">
                 <td className="px-4 py-3">
@@ -1008,8 +1008,8 @@ function BatchLog({ batches, canEdit, canQuality, onEditBaking, onPackaging, onS
                 <td className="px-4 py-3"><StatusPill status={b.status} /></td>
                 <td className="px-4 py-3 no-print">
                   <div className="flex justify-end gap-1 text-slate-500">
-                    {canEdit && groupCanEdit && (
-                      <button onClick={() => onEditBaking(b)} className={`${iconBtn} hover:text-amber-700`} title="Edit all formulations in this batch" aria-label={`Edit baking for ${b.batch_number}`}><Pencil size={15} /></button>
+                    {canEdit && BAKING_EDITABLE.includes(b.status) && (
+                      <button onClick={() => onEditBaking(b)} className={`${iconBtn} hover:text-amber-700`} title="Edit baking (flavors of this batch not yet released)" aria-label={`Edit baking for ${b.batch_number}`}><Pencil size={15} /></button>
                     )}
                     {canEdit && PACKAGING_EDITABLE.includes(b.status) && (
                       <button onClick={() => onPackaging(b.batch_number)} className="px-2.5 py-1 bg-blue-50 text-blue-700 hover:bg-blue-100 font-bold rounded-lg transition" title={b.packaged_at ? 'Edit packaging' : 'Package'} aria-label={`Packaging for ${b.batch_number}`}>
