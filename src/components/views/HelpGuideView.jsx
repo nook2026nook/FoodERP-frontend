@@ -112,6 +112,39 @@ const guideData = [
     ]
   },
   {
+    id: 'amazon_file_sop',
+    category: 'modules',
+    title: 'Amazon Vendor Central: File Method (No API)',
+    icon: 'ShoppingCart',
+    keywords: ['amazon', 'vendor central', 'asn', 'spreadsheet', 'po', 'import', 'carton', 'tracking', 'lot', 'expiry', 'bbd', 'arn', 'file', 'csv', 'upload', 'shipment', 'no api'],
+    summary: 'Create POs, pack cartons and fill the Amazon ASN spreadsheet using exported files, with no API needed.',
+    content: [
+      { subtitle: 'Step 1: Orders', text: 'In Vendor Central, export "PO items to CSV". In the ERP, go to Amazon Vendor Orders, click Import from Vendor Central and upload it. POs are created automatically. Re-importing the same file never creates duplicates.', actionTab: 'amazon', actionLabel: 'Open Amazon Vendor Orders' },
+      { subtitle: 'Step 2: Shipment', text: 'Export the shipment details CSV for your ARN and upload it the same way. The ERP links it to the right PO.' },
+      { subtitle: 'Step 3: Pack', text: 'Pack cartons in the ERP with lot number, expiry date and tracking number. The ERP blocks too many units, a past expiry date, or a missing lot.' },
+      { subtitle: 'Step 4: ASN spreadsheet', text: 'In Vendor Central open Submit ASN > "Use spreadsheet" > Continue to step 2. Set the carton count shown in the ERP, paste the tracking IDs the ERP gives you, then click Download spreadsheet.' },
+      { subtitle: 'Step 5: Fill', text: 'Choose that downloaded file in the ERP. It checks everything and shows each carton with quantity, lot and expiry. Then download the filled file.', actionTab: 'amazon', actionLabel: 'Open Amazon Vendor Orders' },
+      { subtitle: 'Step 6: Upload', text: 'In Vendor Central choose the filled file under "Choose file to upload" and click "Upload and continue to step 3". The status should say DONE.' },
+      { subtitle: 'Important', text: 'Download a NEW template for every shipment. It contains that shipment\'s own carton codes. You no longer type lots, expiry dates or carton details into Vendor Central.' }
+    ]
+  },
+  {
+    id: 'amazon_rules_sop',
+    category: 'modules',
+    title: 'Amazon: Rules & Troubleshooting',
+    icon: 'AlertTriangle',
+    keywords: ['amazon', 'vendor central', 'asn', 'spreadsheet', 'po', 'import', 'carton', 'tracking', 'lot', 'expiry', 'bbd', 'arn', 'best before', 'delivery days', 'transit', 'bol', 'error', 'blocked', 'troubleshooting', 'api'],
+    summary: 'Unit and carton rules, best before date, delivery days, the shipment reference, and what to do when the ERP blocks a step.',
+    content: [
+      { subtitle: 'Units and cartons', text: '1 Amazon unit = 1 bag; 12 bags = 1 box; a partial carton made of single bags never opens a box.' },
+      { subtitle: 'Best before date', text: 'The 27th of the production month, one year later.' },
+      { subtitle: 'Delivery days', text: 'YHM1, YOW3, YYZ4, YYZ7, YXU1, XYY4 = 2-3 days (default 3); YVR2, YYC4, YEG2 = 5-15 days (default 10); YVR4 = 10-15 days (default 12).' },
+      { subtitle: 'Shipment reference / BOL', text: 'The shipment reference / BOL is the QuickBooks invoice number.' },
+      { subtitle: 'Common blocks and what to do', text: 'Over quantity: pack no more than the confirmed quantity. Past expiry date: fix the date. Missing lot number: enter the lot. Missing tracking ID: enter it on the carton. Carton count mismatch ("The number of Small Parcel tracking IDs does not match the selected carton count"): the number of tracking IDs must equal the carton count.', actionTab: 'amazon', actionLabel: 'Open Amazon Vendor Orders' },
+      { subtitle: 'Amazon API', text: 'Not needed for this method. The file method works while the API authorization is blocked.' }
+    ]
+  },
+  {
     id: 'wastage_sop',
     category: 'modules',
     title: 'Module 8: Wastage & Yield Variance Audit SOP',
