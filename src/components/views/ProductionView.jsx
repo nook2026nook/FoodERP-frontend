@@ -43,9 +43,9 @@ async function saveIgnoringMismatch(send) {
     return await send({});
   } catch (e) {
     const d = e.response?.data;
-    if (d?.code !== 'SPLIT_MISMATCH' || !window.confirm(`${d.error}
+    if (!['SPLIT_MISMATCH', 'LOT_SHORTAGE'].includes(d?.code) || !window.confirm(`${d.error}
 
-Ignore this and save with the lot amounts entered?`)) throw e;
+Ignore this and save anyway? (A lot short of stock gives only what it has left.)`)) throw e;
     return send({ ignore_split_mismatch: true });
   }
 }
